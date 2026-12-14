@@ -329,7 +329,7 @@ export default function Home({ lang = "es", setPage, setLang }) {
       overtitle: currentLang === "es" ? "LEGADO & CREACIÓN" : "LEGACY & CREATION",
       titleEs: 'TU MARCA DE TEQUILA <br /><span class="text-white italic font-normal">EMPIEZA EN EL ORIGEN</span>',
       titleEn: 'YOUR TEQUILA BRAND <br /><span class="text-white italic font-normal">BEGINS AT THE ORIGIN</span>',
-      descEs: "Desarrollamos marcas premium con la experiencia, tradición and visión de una casa tequilera mexicana.",
+      descEs: "Desarrollamos marcas premium con la experiencia, tradición y visión de una casa tequilera mexicana.",
       descEn: "We develop premium brands with the experience, tradition, and vision of a Mexican tequila house.",
       btn1Es: "DESARROLLAR MI MARCA",
       btn1En: "DEVELOP MY BRAND",
@@ -549,10 +549,11 @@ export default function Home({ lang = "es", setPage, setLang }) {
             return (
               <div 
                 key={slide.id}
+                aria-hidden={!isActive}
                 className={`absolute inset-x-6 flex flex-col items-center justify-center transition-all duration-500 ease-out ${
                   isActive 
-                    ? "opacity-100 translate-y-0 scale-100 pointer-events-auto animate-slide-left-right" 
-                    : "opacity-0 translate-y-3 scale-98 pointer-events-none"
+                    ? "opacity-100 translate-y-0 scale-100 z-20 pointer-events-auto animate-slide-left-right" 
+                    : "opacity-0 translate-y-3 scale-98 z-0 pointer-events-none invisible"
                 }`}
               >
                 {/* 1. Kicker / Overtitle (Only if short, refined tag) */}
@@ -580,13 +581,15 @@ export default function Home({ lang = "es", setPage, setLang }) {
                   </p>
                 )}
 
-                {/* 4. CTA Buttons (Fixed baseline clearance above dots) */}
+                {/* 4. CTA Buttons (Only active slide can receive pointer/keyboard events) */}
                 {(hasBtn1 || hasBtn2) && (
-                  <div className="flex flex-col sm:flex-row gap-4 sm:gap-6 items-center justify-center w-full max-w-md sm:max-w-none pt-2 pointer-events-auto">
+                  <div className={`flex flex-col sm:flex-row gap-4 sm:gap-6 items-center justify-center w-full max-w-md sm:max-w-none pt-2 ${isActive ? "pointer-events-auto" : "pointer-events-none"}`}>
                     {/* Primary CTA */}
                     {hasBtn1 && (
                       <button
-                        onClick={() => handleCtaClick(slide.btn1Route)}
+                        type="button"
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={() => isActive && handleCtaClick(slide.btn1Route)}
                         className="bg-[#8C4723] border border-[#8C4723] hover:bg-[#a6562b] hover:border-[#a6562b] text-white font-navigation text-[10px] sm:text-[11px] uppercase tracking-[0.25em] font-medium py-3.5 px-8 transition-all duration-300 min-w-[180px] md:min-w-[200px] text-center shadow-lg hover:shadow-xl cursor-pointer"
                       >
                         {btn1Text}
@@ -596,7 +599,9 @@ export default function Home({ lang = "es", setPage, setLang }) {
                     {/* Secondary CTA (If present) */}
                     {hasBtn2 && (
                       <button
-                        onClick={() => handleCtaClick(slide.btn2Route)}
+                        type="button"
+                        tabIndex={isActive ? 0 : -1}
+                        onClick={() => isActive && handleCtaClick(slide.btn2Route)}
                         className="border border-white/60 hover:bg-[#8C4723] hover:border-[#8C4723] text-white font-navigation text-[10px] sm:text-[11px] uppercase tracking-[0.25em] font-medium py-3.5 px-8 transition-all duration-300 min-w-[180px] md:min-w-[200px] text-center shadow-lg cursor-pointer"
                       >
                         {btn2Text}
