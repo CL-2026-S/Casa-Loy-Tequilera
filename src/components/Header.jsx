@@ -148,7 +148,7 @@ export default function Header({ lang, setLang, t, page, setPage }) {
         </div>
 
         {/* Desktop 8-Column Balanced Grid Layout */}
-        <div className="max-w-[1440px] mx-auto px-6 lg:px-10 h-full hidden xl:grid grid-cols-[1.3fr_1.1fr_1.4fr_1.1fr_1.1fr_1.8fr_0.8fr_1.4fr] gap-x-6 items-center justify-items-center">
+        <div className="max-w-[1440px] mx-auto px-6 lg:px-10 h-full hidden xl:grid grid-cols-[1.3fr_1.05fr_1.6fr_1.1fr_1.15fr_1.75fr_0.75fr_1.35fr] gap-x-5 items-center justify-items-center">
           
           {/* Column 1: Logotipo Casa Loy */}
           <Link
@@ -171,13 +171,18 @@ export default function Header({ lang, setLang, t, page, setPage }) {
             <span className={getUnderlineClass("about")} />
           </Link>
 
-          {/* Column 3: Desarrolla tu Marca */}
+          {/* Column 3: Maquila de Tequila / Private Label (Highlighted B2B Pill) */}
           <Link
             to={getPath("maquilas")}
-            className={getLinkClass("maquilas")}
+            className={`h-9 px-4 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.12em] font-semibold transition-all duration-300 whitespace-nowrap flex items-center justify-center rounded-none select-none cursor-pointer ${
+              page === "maquilas" || page === "test2mbb" || page === "maquilas-v3" || page === "maquilas-v4"
+                ? "bg-[#8C4723] border border-[#8C4723] text-white shadow-[0_2px_12px_rgba(140,71,35,0.3)]"
+                : isDarkHeroPage && !scrolled
+                  ? "bg-[#8C4723]/30 border border-[#C7A26A]/85 text-white hover:bg-[#8C4723] hover:border-[#8C4723] shadow-[0_2px_12px_rgba(0,0,0,0.28)]"
+                  : "bg-[#F4E7D8] border border-[#8C4723]/55 text-[#5B2A24] hover:bg-[#8C4723] hover:border-[#8C4723] hover:text-white shadow-[0_1px_8px_rgba(140,71,35,0.12)]"
+            }`}
           >
             {t.nav.bottling}
-            <span className={getUnderlineClass("maquilas")} />
           </Link>
 
           {/* Column 4: Nuestras Marcas */}
@@ -310,11 +315,14 @@ export default function Header({ lang, setLang, t, page, setPage }) {
               <Link
                 to={getPath("maquilas")}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`font-navigation text-navigation text-left py-1 transition-colors duration-300 ${
-                  page === "maquilas" ? "text-primary font-semibold" : "text-[#1c1c18] hover:text-primary"
+                className={`font-navigation text-navigation text-left px-3.5 py-2.5 border transition-all duration-300 flex items-center justify-between ${
+                  page === "maquilas" || page === "maquilas-v3" || page === "maquilas-v4" || page === "test2mbb"
+                    ? "bg-[#8C4723] border-[#8C4723] text-white font-semibold"
+                    : "bg-[#F4E7D8] border-[#8C4723]/50 text-[#5B2A24] font-semibold hover:bg-[#8C4723] hover:text-white"
                 }`}
               >
-                {t.nav.bottling}
+                <span>{t.nav.bottling}</span>
+                <span className="text-xs">→</span>
               </Link>
               <Link
                 to={getPath("brands")}
