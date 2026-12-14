@@ -16,6 +16,7 @@ import AboutUs from "./pages/AboutUs";
 import Maquilas from "./pages/Maquilas";
 import MaquilasV2 from "./pages/MaquilasV2";
 import MaquilasV3 from "./pages/MaquilasV3";
+import MaquilasV4 from "./pages/MaquilasV4";
 import Brands from "./pages/Brands";
 import Turismo from "./pages/Turismo";
 import ExperienceDetail from "./pages/ExperienceDetail";
@@ -49,6 +50,8 @@ const routesMap = {
   "/maquilas": { page: "maquilas", lang: "es" },
   "/maquilas-v2": { page: "maquilas", lang: "es" },
   "/maquilas-v3": { page: "maquilas", lang: "es" },
+  "/maquiladetequila-v4": { page: "maquilas-v4", lang: "es" },
+  "/maquilas-v4": { page: "maquilas-v4", lang: "es" },
   "/granel": { page: "granel", lang: "es" },
   "/graneles": { page: "granel", lang: "es" },
   "/tequila-a-granel": { page: "granel", lang: "es" },
@@ -90,6 +93,8 @@ const routesMap = {
   "/bottling-v3": { page: "maquilas", lang: "en" },
   "/maquilas-v3-en": { page: "maquilas", lang: "en" },
   "/maquilas-v3/en": { page: "maquilas", lang: "en" },
+  "/private-label-v4": { page: "maquilas-v4", lang: "en" },
+  "/maquilas-v4/en": { page: "maquilas-v4", lang: "en" },
   "/bulk": { page: "granel", lang: "en" },
   "/bulk-tequila": { page: "granel", lang: "en" },
   "/granel-en": { page: "granel", lang: "en" },
@@ -249,6 +254,7 @@ export default function App() {
         "maquilas": "/maquiladetequila",
         "maquilas-v2": "/maquiladetequila",
         "maquilas-v3": "/maquiladetequila",
+        "maquilas-v4": "/maquiladetequila-v4",
         "maquiladetequila": "/maquiladetequila",
         "test2mbb": "/test2mbb",
         "brands": "/marcas",
@@ -275,6 +281,7 @@ export default function App() {
         "maquilas": "/private-label",
         "maquilas-v2": "/private-label",
         "maquilas-v3": "/private-label",
+        "maquilas-v4": "/private-label-v4",
         "maquiladetequila": "/private-label",
         "test2mbb": "/test2mbb-en",
         "brands": "/brands",
@@ -329,6 +336,7 @@ export default function App() {
         maquilas: "/maquiladetequila",
         "maquilas-v2": "/maquiladetequila",
         "maquilas-v3": "/maquiladetequila",
+        "maquilas-v4": "/maquiladetequila-v4",
         maquiladetequila: "/maquiladetequila",
         test2mbb: "/test2mbb",
         brands: "/marcas",
@@ -361,6 +369,7 @@ export default function App() {
         maquilas: "/private-label",
         "maquilas-v2": "/private-label",
         "maquilas-v3": "/private-label",
+        "maquilas-v4": "/private-label-v4",
         maquiladetequila: "/private-label",
         test2mbb: "/test2mbb-en",
         brands: "/brands",
@@ -521,6 +530,7 @@ export default function App() {
     !ageVerified &&
     page !== "privacy" &&
     page !== "solutions" &&
+    page !== "maquilas-v4" &&
     !isVCardRoute;
 
   return (
@@ -559,6 +569,12 @@ export default function App() {
             <Route path="/maquiladetequila" element={<MaquilasV3 lang="es" />} />
             <Route path="/private-label" element={<MaquilasV3 lang="en" />} />
             <Route path="/private label" element={<MaquilasV3 lang="en" />} />
+
+            {/* Maquilas V4 (Preview Duplicado Optimizado para Conversión B2B) */}
+            <Route path="/maquiladetequila-v4" element={<MaquilasV4 lang="es" />} />
+            <Route path="/maquilas-v4" element={<MaquilasV4 lang="es" />} />
+            <Route path="/private-label-v4" element={<MaquilasV4 lang="en" />} />
+            <Route path="/maquilas-v4/en" element={<MaquilasV4 lang="en" />} />
             
             {/* Redirecciones automáticas para ocultar la página previa y unificar en MaquilasV3 */}
             <Route path="/marca-privada" element={<Navigate to="/maquiladetequila" replace />} />
@@ -755,11 +771,11 @@ export default function App() {
         {/* Modern Watermarked Footer */}
         {page !== "panel" && !isVCardRoute && <Footer lang={lang} t={t} setPage={setPage} />}
 
-        {/* Global Newsletter Popup */}
-        {page !== "panel" && !isVCardRoute && <NewsletterPopup lang={lang} />}
+        {/* Global Newsletter Popup (excluded on high-ticket B2B V4 landing to prevent conversion interruption) */}
+        {page !== "panel" && !isVCardRoute && page !== "maquilas-v4" && <NewsletterPopup lang={lang} />}
 
-        {/* Floating WhatsApp Button */}
-        {page !== "panel" && !isVCardRoute && (
+        {/* Floating WhatsApp Button (Excluded on maquilas-v4 so B2B leads qualify through the Hero Diagnostic first) */}
+        {page !== "panel" && !isVCardRoute && page !== "maquilas-v4" && (
           <a
             href="https://wa.me/5213332504359?text=Hola%2C%20me%20gustar%C3%ADa%20recibir%20informaci%C3%B3n%20de%20Casa%20Loy%20Tequilera."
             target="_blank"

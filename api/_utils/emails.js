@@ -771,7 +771,9 @@ export async function sendMaquilaLeadEmail(leadDetails) {
     return { success: false, error: "Resend not initialized" };
   }
 
-  const { name, company, email, lada, phone, solution, objective, stage } = leadDetails;
+  const { name, company, email, lada, phone, profile, solution, objective, stage, volume, lang, origin, comments } = leadDetails;
+  const isEn = String(lang || '').toLowerCase() === 'en';
+  const phoneDisplay = phone ? (lada ? `+${lada} ${phone}` : phone) : 'No proporcionado';
 
   // 1. Email for the administrator
   const adminHtml = `
@@ -791,17 +793,21 @@ export async function sendMaquilaLeadEmail(leadDetails) {
     </head>
     <body>
       <div class="container">
-        <h2>Nuevo Lead - Diagnóstico de Maquila</h2>
-        <p>Se ha recibido un nuevo lead calificado a través del Quiz de 3 Preguntas en el sitio web de Casa Loy Tequilera:</p>
+        <h2>Nuevo Lead B2B — Maquila / Private Label</h2>
+        <p>Se ha recibido un nuevo prospecto calificado desde el sitio web de Casa Loy Tequilera (${isEn ? 'Inglés' : 'Español'}):</p>
         
         <table class="lead-info">
           <tr><th>Nombre</th><td>${name}</td></tr>
-          <tr><th>Empresa</th><td>${company}</td></tr>
+          <tr><th>Empresa / Marca</th><td>${company || 'No especificada'}</td></tr>
           <tr><th>Correo</th><td>${email}</td></tr>
-          <tr><th>Teléfono</th><td>+${lada} ${phone}</td></tr>
-          <tr><th>Proyecto</th><td>${solution}</td></tr>
-          <tr><th>Objetivo</th><td>${objective}</td></tr>
-          <tr><th>Etapa</th><td>${stage}</td></tr>
+          <tr><th>Teléfono / WhatsApp</th><td>${phoneDisplay}</td></tr>
+          ${profile ? `<tr><th>Perfil</th><td>${profile}</td></tr>` : ''}
+          <tr><th>Proyecto / Solución</th><td>${solution || 'No especificado'}</td></tr>
+          ${volume ? `<tr><th>Volumen Estimado</th><td>${volume}</td></tr>` : ''}
+          ${objective ? `<tr><th>Objetivo</th><td>${objective}</td></tr>` : ''}
+          ${stage ? `<tr><th>Etapa</th><td>${stage}</td></tr>` : ''}
+          ${origin ? `<tr><th>Origen</th><td>${origin}</td></tr>` : ''}
+          ${comments ? `<tr><th>Detalles / UTMs</th><td>${comments}</td></tr>` : ''}
         </table>
         
         <div class="footer">
@@ -812,8 +818,46 @@ export async function sendMaquilaLeadEmail(leadDetails) {
     </html>
   `;
 
-  // 2. Email for the customer/client
-  const clientHtml = `
+  // 2. Email for the customer/client (Bilingual ES/EN)
+  const clientHtml = isEn ? `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="UTF-8">
+      <style>
+        body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; background-color: #fcf9f3; color: #1c1c18; padding: 20px; }
+        .container { max-width: 600px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e2dc; padding: 40px; }
+        h2 { font-family: Georgia, serif; font-size: 24px; color: #8C4723; font-weight: normal; margin-top: 0; text-align: center; }
+        p { font-size: 15px; line-height: 1.6; color: #3e3e38; }
+        .details-box { background-color: #fcf9f3; border: 1px solid #e5e2dc; padding: 20px; margin: 24px 0; }
+        .details-title { font-weight: bold; color: #8C4723; margin-bottom: 8px; font-size: 12px; text-transform: uppercase; }
+        .footer { font-size: 12px; color: #8a8a82; margin-top: 30px; text-align: center; border-top: 1px solid #e5e2dc; padding-top: 20px; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <h2>We Received Your Tequila Project Inquiry, ${name}</h2>
+        <p>Thank you for reaching out to <strong>Casa Loy Tequilera (NOM 1633)</strong> regarding <strong>${company || 'your tequila project'}</strong>.</p>
+        
+        <p>A Private Label &amp; Bulk specialist from our distillery in the Highlands of Jalisco is reviewing your requirements for <strong>${solution || 'Private Label Tequila'}</strong> and will contact you within <strong>24 business hours</strong> at <strong>${email}</strong> with MOQ options, production timelines, and next steps under NDA.</p>
+        
+        <div class="details-box">
+          <div class="details-title">Summary of Your Request:</div>
+          <p style="margin: 4px 0; font-size: 13px;"><strong>Solution:</strong> ${solution || 'Private Label Tequila'}</p>
+          ${volume ? `<p style="margin: 4px 0; font-size: 13px;"><strong>Estimated Volume:</strong> ${volume}</p>` : ''}
+          ${objective ? `<p style="margin: 4px 0; font-size: 13px;"><strong>Main Objective:</strong> ${objective}</p>` : ''}
+          ${stage ? `<p style="margin: 4px 0; font-size: 13px;"><strong>Project Stage:</strong> ${stage}</p>` : ''}
+        </div>
+
+        <p>Need faster assistance? You can reply directly to this email or schedule a 30-minute technical call directly on our website.</p>
+        
+        <div class="footer">
+          <p>&copy; 2026 Casa Loy Tequilera · NOM 1633 · Ayotlán, Jalisco, Mexico.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  ` : `
     <!DOCTYPE html>
     <html lang="es">
     <head>
@@ -830,22 +874,23 @@ export async function sendMaquilaLeadEmail(leadDetails) {
     </head>
     <body>
       <div class="container">
-        <h2>¡Gracias por realizar nuestro diagnóstico, ${name}!</h2>
-        <p>Hemos recibido tus respuestas sobre el proyecto para <strong>${company}</strong>.</p>
+        <h2>¡Recibimos tu solicitud de proyecto, ${name}!</h2>
+        <p>Hemos recibido los detalles de tu proyecto para <strong>${company || 'tu marca de tequila'}</strong> en <strong>Casa Loy Tequilera (NOM 1633)</strong>.</p>
         
-        <p>Un miembro de nuestro equipo de desarrollo de marcas revisará tus especificaciones para <strong>${solution}</strong> y se pondrá en contacto contigo a la brevedad al correo <strong>${email}</strong> para platicar sobre la viabilidad operativa y los siguientes pasos.</p>
+        <p>Un especialista comercial y técnico de nuestra destilería en Los Altos de Jalisco revisará tus especificaciones para <strong>${solution || 'Marca Privada de Tequila'}</strong> y se pondrá en contacto contigo en menos de <strong>24 horas hábiles</strong> al correo <strong>${email}</strong> con rangos de MOQ, cronograma y próximos pasos bajo convenio de confidencialidad (NDA).</p>
         
         <div class="details-box">
-          <div class="details-title">Resumen de tu diagnóstico:</div>
-          <p style="margin: 4px 0; font-size: 13px;"><strong>Solución:</strong> ${solution}</p>
-          <p style="margin: 4px 0; font-size: 13px;"><strong>Objetivo principal:</strong> ${objective}</p>
-          <p style="margin: 4px 0; font-size: 13px;"><strong>Etapa actual:</strong> ${stage}</p>
+          <div class="details-title">Resumen de tu solicitud:</div>
+          <p style="margin: 4px 0; font-size: 13px;"><strong>Solución:</strong> ${solution || 'Marca Privada de Tequila'}</p>
+          ${volume ? `<p style="margin: 4px 0; font-size: 13px;"><strong>Volumen estimado:</strong> ${volume}</p>` : ''}
+          ${objective ? `<p style="margin: 4px 0; font-size: 13px;"><strong>Objetivo principal:</strong> ${objective}</p>` : ''}
+          ${stage ? `<p style="margin: 4px 0; font-size: 13px;"><strong>Etapa actual:</strong> ${stage}</p>` : ''}
         </div>
 
-        <p>Si deseas agendar directamente una llamada técnica, puedes hacerlo en nuestra sección de contacto en el sitio web.</p>
+        <p>Si deseas agendar directamente una videollamada técnica, puedes hacerlo en nuestra sección de agenda en el sitio web o responder directamente a este correo.</p>
         
         <div class="footer">
-          <p>&copy; 2026 Casa Loy Tequilera. Todos los derechos reservados.</p>
+          <p>&copy; 2026 Casa Loy Tequilera · NOM 1633 · Ayotlán, Jalisco, México.</p>
         </div>
       </div>
     </body>
@@ -859,7 +904,7 @@ export async function sendMaquilaLeadEmail(leadDetails) {
       from: fromEmail,
       to: ['fquintana@casaloy.com'],
       cc: ['luisloyb@casaloy.com'],
-      subject: `Nuevo Diagnóstico de Maquila - ${company}`,
+      subject: `Nuevo Lead Maquila (${isEn ? 'EN' : 'ES'}) - ${company || name}`,
       html: adminHtml,
     });
 
@@ -867,7 +912,7 @@ export async function sendMaquilaLeadEmail(leadDetails) {
     const { data: clientRes, error: clientErr } = await resend.emails.send({
       from: fromEmail,
       to: email,
-      subject: `Recibimos tu propuesta de marca - Casa Loy`,
+      subject: isEn ? `We received your tequila project inquiry - Casa Loy (NOM 1633)` : `Recibimos tu solicitud de marca - Casa Loy (NOM 1633)`,
       html: clientHtml,
     });
 

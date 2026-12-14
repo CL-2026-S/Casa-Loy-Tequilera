@@ -98,6 +98,147 @@ const seoData = {
       ogDesc: "Detalles y diagnóstico interactivo para proyectos de tequila de marca privada y maquila por contrato.",
       ogImage: "/Jimado Agave Tequilana Weber.webp"
     },
+    "maquilas-v4": {
+      title: "Maquila de Tequila y Marca Privada en México (NOM 1633) | Casa Loy",
+      description: "Destilería familiar NOM 1633 en Ayotlán, Los Altos de Jalisco. Maquila de tequila llave en mano, cambio de destilería sin quiebre y suministro a granel con 3,600 Has. de agave propio y 13.5M L de capacidad.",
+      ogTitle: "Maquila de Tequila y Marca Privada B2B — Casa Loy (NOM 1633)",
+      ogDesc: "Crea o escala tu marca de tequila directo con destilería NOM 1633. Sin intermediarios, bajo NDA y con certificaciones CRT, USDA Organic, EU Organic y KMD Kosher.",
+      ogImage: "/Naves Industriales Casa Loy Tequilera.webp",
+      schema: {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Distillery",
+            "@id": "https://casaloy.com/#distillery",
+            "name": "Casa Loy Tequilera",
+            "identifier": "NOM 1633",
+            "url": "https://casaloy.com",
+            "description": "Destilería familiar autorizada NOM 1633 en Ayotlán, Los Altos de Jalisco, con 3,600 hectáreas de agave propio desde 1992, 13.5M L de capacidad anual y 1.2M L en cava subterránea.",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Carretera Ayotlán–Atotonilco km 6.5, Las Villas",
+              "addressLocality": "Ayotlán",
+              "addressRegion": "Jalisco",
+              "addressCountry": "MX"
+            },
+            "sameAs": [
+              "https://www.linkedin.com/company/casaloy",
+              "https://www.youtube.com/@casaloytequilera"
+            ]
+          },
+          {
+            "@type": "Service",
+            "name": "Maquila de Tequila, Marca Privada y Suministro a Granel (NOM 1633)",
+            "serviceType": "Private Label Tequila Manufacturing, Distillery Transfer & Bulk Tequila Supply",
+            "provider": { "@id": "https://casaloy.com/#distillery" },
+            "areaServed": ["MX", "US", "CA", "EU", "Global"],
+            "hasOfferCatalog": {
+              "@type": "OfferCatalog",
+              "name": "Rutas de Producción B2B Casa Loy",
+              "itemListElement": [
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Marca Privada Llave en Mano",
+                    "description": "Formulación exclusiva en Tasting Lab bajo NDA, acompañamiento CRT/IMPI/TTB, proveeduría de insumos y envasado listo para exportación."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Cambio de Destilería Sin Quiebre",
+                    "description": "Igualación química y sensorial por cromatografía de gases in-house, lotes de seguridad y acompañamiento en transferencia CRT."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Tequila a Granel y Co-Packing",
+                    "description": "Suministro continuo de Tequila 100% Agave o Mixto en IBC Totes de 1,000L o autotanques, y envasado automatizado con tanques TEN-01."
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "@type": "HowTo",
+            "name": "Cómo crear o escalar tu marca de tequila en Casa Loy (NOM 1633)",
+            "step": [
+              { "@type": "HowToStep", "position": 1, "name": "Diagnóstico & NDA", "text": "Definición de perfil, mercado objetivo y firma de convenio de confidencialidad." },
+              { "@type": "HowToStep", "position": 2, "name": "Sesión Técnica", "text": "Revisión de viabilidad, ruta de destilación, requisitos y alcances." },
+              { "@type": "HowToStep", "position": 3, "name": "Tasting Lab & Muestras", "text": "Formulación o igualación sensorial hasta aprobación final." },
+              { "@type": "HowToStep", "position": 4, "name": "CRT, IMPI & TTB", "text": "Acompañamiento en registro de marca, cumplimiento NOM-006 y aprobación de etiquetas." },
+              { "@type": "HowToStep", "position": 5, "name": "Producción & QA", "text": "Destilación, análisis por cromatografía lote a lote y envasado con inspección óptica." },
+              { "@type": "HowToStep", "position": 6, "name": "Exportación", "text": "Emisión de certificados CRT, documentación aduanal y coordinación logística." },
+              { "@type": "HowToStep", "position": 7, "name": "Escala & Reórdenes", "text": "Producción continua y crecimiento acompañado." }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "¿Cómo comienzo mi propia marca de tequila desde cero si no tengo experiencia previa?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "El proceso inicia definiendo tu perfil organoléptico, alcance comercial y mercado objetivo. Casa Loy te acompaña paso a paso: formulación líquida en nuestro Tasting Lab, guía en trámites oficiales ante el CRT, IMPI y TTB (EE.UU.), proveeduría de botella, diseño de etiqueta, envasado y preparación para exportación."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Quién es el dueño legal de la fórmula y firman convenio de confidencialidad (NDA)?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Tú y tu empresa son propietarios al 100% de la marca, la receta y el perfil sensorial desarrollado. Firmamos convenio de confidencialidad (NDA) y acuerdos de propiedad intelectual desde el primer día."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Qué es la NOM 1633 y por qué importa para mi marca?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "La NOM 1633 es el registro oficial autorizado de Casa Loy ante el Consejo Regulador del Tequila (CRT) en Ayotlán, Jalisco. Garantiza autenticidad de origen, cumplimiento de la NOM-006-SCFI y expedición de certificados oficiales de exportación a más de 20 países."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Cómo garantizan que mi tequila sabrá igual y no perderé inventario al cambiar de destilería?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Analizamos químicamente tu destilado actual con cromatografía de gases en laboratorio propio para replicar su perfil exacto y planeamos lotes de seguridad antes de gestionar la transferencia oficial ante el CRT."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿En qué formatos entregan el tequila a granel y con qué análisis?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Suministramos Tequila 100% Agave y Tequila Mixto en contenedores IBC Totes de 1,000 litros y en autotanques certificados, acompañados de reporte fisicoquímico, cromatografía de gases y certificados oficiales CRT NOM 1633."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Qué certificaciones tienen vigentes para exportar a EE.UU., Europa y otros mercados?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Operamos bajo certificación oficial NOM 1633 del CRT y mantenemos vigentes USDA Organic, Certificación Orgánica de la Unión Europea (27 países UE y Suiza) y KMD Kosher."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://casaloy.com/" },
+              { "@type": "ListItem", "position": 2, "name": "Maquila de Tequila", "item": "https://casaloy.com/maquiladetequila-v4" }
+            ]
+          }
+        ]
+      }
+    },
     test2mbb: {
       title: "Casa Loy — Private Label & Bulk Tequila | Guía Ejecutable v2",
       description: "Destilería NOM 1633 en Los Altos de Jalisco. Maquila de tequila, marca privada, envasado y suministro a granel.",
@@ -457,6 +598,147 @@ const seoData = {
       ogDesc: "Operational details and 8-step diagnostic quiz for private label tequila projects.",
       ogImage: "/Jimado Agave Tequilana Weber.webp"
     },
+    "maquilas-v4": {
+      title: "Private Label Tequila Manufacturing in Mexico (NOM 1633) | Casa Loy",
+      description: "Family-owned NOM 1633 distillery in Ayotlán, the Highlands of Jalisco. Turnkey private label tequila, zero-stockout CRT transfer, and bulk supply backed by 3,600 estate agave hectares and 13.5M L annual capacity.",
+      ogTitle: "Private Label Tequila & Bulk Manufacturing — Casa Loy (NOM 1633)",
+      ogDesc: "Launch or scale your tequila brand directly with our NOM 1633 distillery. Zero brokers, NDA protection, and CRT, USDA Organic, EU Organic & KMD Kosher certifications.",
+      ogImage: "/Naves Industriales Casa Loy Tequilera.webp",
+      schema: {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Distillery",
+            "@id": "https://casaloy.com/#distillery",
+            "name": "Casa Loy Tequilera",
+            "identifier": "NOM 1633",
+            "url": "https://casaloy.com",
+            "description": "Family-owned NOM 1633 CRT-authorized tequila distillery in Ayotlán, the Highlands of Jalisco, backed by 3,600 estate agave hectares since 1992, 13.5M L annual capacity, and a 1.2M L underground barrel cellar.",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "Ayotlán–Atotonilco Highway km 6.5, Las Villas",
+              "addressLocality": "Ayotlán",
+              "addressRegion": "Jalisco",
+              "addressCountry": "MX"
+            },
+            "sameAs": [
+              "https://www.linkedin.com/company/casaloy",
+              "https://www.youtube.com/@casaloytequilera"
+            ]
+          },
+          {
+            "@type": "Service",
+            "name": "Private Label Tequila Manufacturing & Bulk Supply (NOM 1633)",
+            "serviceType": "Turnkey Private Label Tequila, Contract Distilling, Distillery Transfer & Bulk Tequila",
+            "provider": { "@id": "https://casaloy.com/#distillery" },
+            "areaServed": ["US", "MX", "CA", "EU", "Global"],
+            "hasOfferCatalog": {
+              "@type": "OfferCatalog",
+              "name": "Casa Loy B2B Production Models",
+              "itemListElement": [
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Turnkey Private Label Tequila",
+                    "description": "Exclusive liquid formulation under NDA, guided CRT, trademark & US TTB compliance, packaging sourcing, and export bottling."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Zero-Stockout Distillery Transfer",
+                    "description": "In-house gas chromatography liquid matching, buffer inventory planning, and official CRT brand transfer."
+                  }
+                },
+                {
+                  "@type": "Offer",
+                  "itemOffered": {
+                    "@type": "Service",
+                    "name": "Bulk Tequila & Export Co-Packing",
+                    "description": "Continuous 100% Agave and Mixto bulk tequila in 1,000L IBC totes or road tankers, plus automated bottling with dedicated TEN-01 tanks."
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "@type": "HowTo",
+            "name": "How to Launch or Scale a Private Label Tequila Brand at Casa Loy (NOM 1633)",
+            "step": [
+              { "@type": "HowToStep", "position": 1, "name": "Diagnostic & NDA", "text": "Align on brand profile, target market, and execute confidentiality from day one." },
+              { "@type": "HowToStep", "position": 2, "name": "Technical Review", "text": "Define distilling route, regulatory requirements, and project scope." },
+              { "@type": "HowToStep", "position": 3, "name": "Tasting Lab & Samples", "text": "Formulate or match your signature profile until final sensory sign-off." },
+              { "@type": "HowToStep", "position": 4, "name": "CRT & TTB Filings", "text": "Guided trademark, NOM-006 compliance, and US TTB label approval coordination." },
+              { "@type": "HowToStep", "position": 5, "name": "Distilling & QA", "text": "Scale production, lot-by-lot gas chromatography, and optical-QA bottling." },
+              { "@type": "HowToStep", "position": 6, "name": "Export Dispatch", "text": "Official CRT export certificates, customs paperwork, and freight coordination." },
+              { "@type": "HowToStep", "position": 7, "name": "Scale & Reorders", "text": "Scheduled reorders and uninterrupted capacity as distribution expands." }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How do I start my own private label tequila brand from scratch?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "It begins by defining your target sensory profile, commercial scope, and destination market. Casa Loy guides you through custom formulation in our Tasting Lab, CRT, trademark, and US TTB filings, dry-goods sourcing, bottling, and international export."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Who owns the legal formula of my tequila, and do you sign an NDA?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "You and your company own 100% of your brand, recipe, and custom sensory profile. We sign strict Non-Disclosure Agreements (NDAs) and IP exclusivity contracts from day one."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What is NOM 1633 and why does it matter for my tequila brand?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "NOM 1633 is Casa Loy's official distillery authorization issued by Mexico's Tequila Regulatory Council (CRT) in Ayotlán, Jalisco, certifying authentic origin, NOM-006 compliance, and direct export eligibility to 20+ markets."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do you guarantee flavor consistency and zero stockouts when switching distilleries?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Our in-house analytical lab maps your existing tequila via gas chromatography to replicate its exact profile and plans buffer inventory before executing your CRT brand transfer."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do you ship bulk tequila and what lab documentation is included?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "We supply continuous 100% Agave and Mixto bulk tequila in 1,000L IBC totes or dedicated certified road tankers, accompanied by official physicochemical COAs, gas chromatography, and NOM 1633 CRT paperwork."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What active certifications do you hold for US, European, and global export?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "We operate under CRT NOM 1633 supervision and maintain active USDA Organic, EU Organic (27 EU nations and Switzerland), and KMD Kosher certifications."
+                }
+              }
+            ]
+          },
+          {
+            "@type": "BreadcrumbList",
+            "itemListElement": [
+              { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://casaloy.com/en" },
+              { "@type": "ListItem", "position": 2, "name": "Private Label Tequila", "item": "https://casaloy.com/private-label-v4" }
+            ]
+          }
+        ]
+      }
+    },
     test2mbb: {
       title: "Casa Loy — Private Label & Bulk Tequila | Executable Guide v2",
       description: "NOM 1633 Distillery in The highlands of Jalisco. Private label tequila manufacturing, co-packing, custom profiling and bulk supply.",
@@ -622,6 +904,7 @@ const pathMap = {
   about: { es: "/quienes-somos", en: "/about" },
   maquilas: { es: "/maquiladetequila", en: "/private-label" },
   "maquilas-v3": { es: "/maquiladetequila", en: "/private-label" },
+  "maquilas-v4": { es: "/maquiladetequila-v4", en: "/private-label-v4" },
   maquiladetequila: { es: "/maquiladetequila", en: "/private-label" },
   brands: { es: "/marcas", en: "/brands" },
   turismo: { es: "/turismo", en: "/tourism" },
@@ -642,10 +925,13 @@ const pathMap = {
 
 export default function SEO({ page, lang = "es" }) {
   useEffect(() => {
+    // 0. Sync <html lang="..."> dynamically for SEO & international targeting (ES / EN)
+    document.documentElement.lang = lang === "en" ? "en" : "es";
+
     // 1. Determine hostname and path details
     const currentPath = window.location.pathname;
     const isProdDomain = window.location.hostname === "casaloy.com";
-    const noIndexPages = ["panel", "validate-ticket", "editorial-preview"];
+    const noIndexPages = ["panel", "validate-ticket", "editorial-preview", "maquilas-v4"];
     
     // 2. Update Robots Meta Tag
     let robotsMeta = document.querySelector('meta[name="robots"]');

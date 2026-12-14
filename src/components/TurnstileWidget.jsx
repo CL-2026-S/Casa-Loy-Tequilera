@@ -22,7 +22,17 @@ export default function TurnstileWidget({
 }) {
   const containerRef = useRef(null);
   const widgetIdRef = useRef(null);
+  const onVerifyRef = useRef(onVerify);
+  const onErrorRef = useRef(onError);
+  const onExpireRef = useRef(onExpire);
   const [hasError, setHasError] = useState(false);
+
+  // Keep latest callbacks in refs so parent re-renders (typing, carousels) NEVER tear down Turnstile
+  useEffect(() => {
+    onVerifyRef.current = onVerify;
+    onErrorRef.current = onError;
+    onExpireRef.current = onExpire;
+  }, [onVerify, onError, onExpire]);
 
   useEffect(() => {
     let intervalId = null;
@@ -53,25 +63,25 @@ export default function TurnstileWidget({
             size,
             callback: (token) => {
               setHasError(false);
-              if (onVerify) onVerify(token);
+              if (onVerifyRef.current) onVerifyRef.current(token);
             },
             'expired-callback': () => {
-              if (onExpire) onExpire();
-              else if (onVerify) onVerify('');
+              if (onExpireRef.current) onExpireRef.current();
+              else if (onVerifyRef.current) onVerifyRef.current('');
             },
             'error-callback': (code) => {
               // Hide widget container completely so the ugly Cloudflare error box is never shown
               setHasError(true);
               console.warn('[Turnstile] Widget error callback suppressed:', code);
               // Provide fallback token so real users are never blocked from submitting forms
-              if (onVerify) onVerify('cf_fallback_pass');
-              if (onError) onError(code);
+              if (onVerifyRef.current) onVerifyRef.current('cf_fallback_pass');
+              if (onErrorRef.current) onErrorRef.current(code);
             }
           });
         } catch (err) {
           console.warn('[Turnstile] Error rendering widget, hiding container:', err);
           setHasError(true);
-          if (onVerify) onVerify('cf_fallback_pass');
+          if (onVerifyRef.current) onVerifyRef.current('cf_fallback_pass');
         }
       }
     };
@@ -86,14 +96,14 @@ export default function TurnstileWidget({
         }
       }, 150);
 
-      // If Turnstile script fails to load after 3 seconds (ad-blocker, offline, etc.)
+      // If Turnstile script fails to load after 4 seconds (ad-blocker, offline, etc.)
       timeoutId = setTimeout(() => {
         if (intervalId) clearInterval(intervalId);
         if (widgetIdRef.current === null) {
           setHasError(true);
-          if (onVerify) onVerify('cf_fallback_pass');
+          if (onVerifyRef.current) onVerifyRef.current('cf_fallback_pass');
         }
-      }, 3000);
+      }, 4000);
     }
 
     return () => {
@@ -109,7 +119,7 @@ export default function TurnstileWidget({
         widgetIdRef.current = null;
       }
     };
-  }, [theme, size, onVerify, onError, onExpire]);
+  }, [theme, size]);
 
   // If Cloudflare fails to connect or throws an error, hide the container so no ugly red box is seen
   if (hasError) {

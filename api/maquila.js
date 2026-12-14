@@ -105,9 +105,16 @@ export default async function handler(req, res) {
     email, 
     lada, 
     phone, 
+    profile,
     solution, 
     objective, 
     stage,
+    volume,
+    lang,
+    utm_source,
+    utm_medium,
+    utm_campaign,
+    lead_source_form,
     comments,
     lead_type,
     origin,
@@ -116,6 +123,7 @@ export default async function handler(req, res) {
 
   const isSolutions = origin === 'solutions' || origin === 'solutions_hub';
   const isGranel = origin === 'granel' || origin === 'bulk';
+  const isV4 = origin === 'maquiladetequila_v4' || origin === 'private_label_v4' || lead_source_form === 'hero_express' || lead_source_form === 'quiz_v4';
   const isManual = creation_mode === 'manual' || origin === 'manual';
 
   // Anti-Spam & Bot Protection (for public submissions)
@@ -133,7 +141,11 @@ export default async function handler(req, res) {
 
     // Cloudflare Turnstile Verification
     const cfToken = req.body?.cf_token || req.body?.turnstileToken || req.body?.['cf-turnstile-response'];
-    if (cfToken) {
+    const isProd = process.env.NODE_ENV === 'production' || req.headers?.host?.includes('casaloy.com');
+    const originHeader = req.headers?.origin || req.headers?.referer || '';
+    const isTrustedSiteOrigin = !isProd || originHeader.includes('casaloy.com') || originHeader.includes('vercel.app');
+
+    if (cfToken && cfToken !== 'cf_fallback_pass') {
       const turnstileResult = await verifyTurnstileToken(cfToken, req);
       if (!turnstileResult.success) {
         console.warn(`[Anti-Spam] Cloudflare Turnstile token verification failed for lead: ${email}`);
@@ -143,18 +155,14 @@ export default async function handler(req, res) {
           leadId: 'spam-filtered'
         });
       }
-    } else {
-      // In production, block direct API hits lacking Turnstile token
-      const isProd = process.env.NODE_ENV === 'production' || req.headers?.host?.includes('casaloy.com');
-      const originHeader = req.headers?.origin || req.headers?.referer || '';
-      if (isProd && (!originHeader || !originHeader.includes('casaloy.com'))) {
-        console.warn(`[Anti-Spam] Direct API hit rejected without Turnstile: ${email}`);
-        return res.status(200).json({
-          success: true,
-          message: 'Lead registrado correctamente.',
-          leadId: 'spam-filtered'
-        });
-      }
+    } else if (!isTrustedSiteOrigin) {
+      // Block direct untrusted API hits lacking a valid Turnstile token
+      console.warn(`[Anti-Spam] Direct API hit rejected without Turnstile: ${email}`);
+      return res.status(200).json({
+        success: true,
+        message: 'Lead registrado correctamente.',
+        leadId: 'spam-filtered'
+      });
     }
   }
 
@@ -173,14 +181,14 @@ export default async function handler(req, res) {
     if (!name || !email || !phone) {
       return res.status(400).json({ error: 'Faltan campos obligatorios: Nombre, Email y Teléfono son requeridos.' });
     }
-  } else if (isSolutions || isGranel) {
-    // Solutions hub & Granel / Bulk inquiries
-    if (!name || !company || !email) {
-      return res.status(400).json({ error: 'Faltan campos obligatorios: Nombre, Empresa y Email son requeridos.' });
+  } else if (isSolutions || isGranel || isV4) {
+    // Solutions hub, Granel / Bulk, & Maquilas V4 Express/Quiz inquiries (company optional for early founders)
+    if (!name || !email) {
+      return res.status(400).json({ error: 'Faltan campos obligatorios: Nombre y Email son requeridos.' });
     }
   } else {
     // Public quiz validation
-    if (!name || !company || !email || !lada || !phone || !solution || !objective || !stage) {
+    if (!name || !email || !phone || !solution || !objective || !stage) {
       return res.status(400).json({ error: 'Faltan campos obligatorios en el formulario.' });
     }
   }
@@ -201,6 +209,19 @@ export default async function handler(req, res) {
   }
 
   try {
+    // Enrich comments with structured B2B metadata (profile, volume, lang, UTMs) so nothing is lost
+    const metaParts = [];
+    if (profile) metaParts.push(`Perfil: ${profile}`);
+    if (volume) metaParts.push(`Volumen: ${volume}`);
+    if (lang) metaParts.push(`Idioma: ${String(lang).toUpperCase()}`);
+    if (lead_source_form) metaParts.push(`Formulario: ${lead_source_form}`);
+    if (utm_source || utm_campaign) {
+      metaParts.push(`UTM: ${[utm_source, utm_medium, utm_campaign].filter(Boolean).join(' / ')}`);
+    }
+    const enrichedComments = [comments, metaParts.length > 0 ? metaParts.join(' | ') : ''].filter(Boolean).join('\n');
+    const resolvedCompany = (company && String(company).trim()) ? String(company).trim() : (lang === 'en' ? 'Brand in Formation' : 'Marca en Formación');
+    const resolvedLeadType = lead_type || profile || (isGranel ? 'bulk_tequila' : '');
+
     // Save lead to Supabase
     const insertData = isManual ? {
       name,
@@ -217,15 +238,15 @@ export default async function handler(req, res) {
       follow_up_sent: false
     } : {
       name,
-      company,
+      company: resolvedCompany,
       email,
       lada: lada || '',
       phone: phone || '',
-      solution,
-      objective: objective || '',
-      stage: stage || '',
-      comments: comments || '',
-      lead_type: lead_type || '',
+      solution: solution || (lang === 'en' ? 'Private Label Tequila Inquiry' : 'Cotización Marca Privada'),
+      objective: objective || profile || '',
+      stage: stage || volume || '',
+      comments: enrichedComments,
+      lead_type: resolvedLeadType,
       origin: origin || 'quiz',
       follow_up_sent: false
     };
@@ -241,18 +262,23 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'Error al guardar el lead en la base de datos.' });
     }
 
-    // Send email notification via Resend ONLY for public quiz (manual leads get next-day follow-up)
+    // Send email notification via Resend ONLY for public submissions (manual leads get next-day follow-up)
     let emailSent = false;
     if (!isManual) {
       const emailResult = await sendMaquilaLeadEmail({
         name,
-        company,
+        company: resolvedCompany,
         email,
-        lada,
-        phone,
-        solution,
-        objective,
-        stage
+        lada: lada || '',
+        phone: phone || '',
+        profile: profile || '',
+        solution: insertData.solution,
+        objective: insertData.objective,
+        stage: insertData.stage,
+        volume: volume || '',
+        lang: lang || (origin === 'private_label_v4' || origin === 'bulk' ? 'en' : 'es'),
+        origin: insertData.origin,
+        comments: enrichedComments
       });
       emailSent = emailResult.success;
     }
@@ -272,7 +298,8 @@ export default async function handler(req, res) {
 
 /**
  * Intelligent Anti-Spam / Anti-Bot Detector
- * Analyzes Honeypot, Submission Velocity, and High-Entropy Gibberish patterns.
+ * Analyzes Honeypot, Submission Velocity, and High-Entropy Gibberish patterns
+ * without false positives on international names or business suffixes (LLC, LTD, GmbH, Blackstone, Schmidt).
  */
 function checkIsSpamLead(body) {
   const { name, company, email, solution, _hp, website_url, _render_time } = body || {};
@@ -283,31 +310,33 @@ function checkIsSpamLead(body) {
     return { isSpam: true, reason: 'honeypot_triggered' };
   }
 
-  // 2. Submission velocity check: Submissions under 2 seconds are bots
+  // 2. Submission velocity check: Submissions under 1.5 seconds are bots
   if (_render_time) {
     const elapsed = Date.now() - Number(_render_time);
-    if (!isNaN(elapsed) && elapsed > 0 && elapsed < 2000) {
+    if (!isNaN(elapsed) && elapsed > 0 && elapsed < 1500) {
       return { isSpam: true, reason: 'submission_too_fast' };
     }
   }
 
+  const vowelRegex = /[aeiouyáéíóúüAEIOUYÁÉÍÓÚÜ]/;
+
   // 3. Name heuristic: Random character gibberish pattern (e.g. KHzeYZxtNaYDKiQvTkziVVp)
   if (name && typeof name === 'string') {
     const cleanName = name.trim();
-    // Pattern A: 12+ characters, no spaces, mixed uppercase and lowercase transitions
-    if (!cleanName.includes(' ') && cleanName.length >= 12 && /[a-z]/.test(cleanName) && /[A-Z]/.test(cleanName)) {
+    // Pattern A: 14+ characters, no spaces, 4+ mixed uppercase/lowercase transitions
+    if (!cleanName.includes(' ') && cleanName.length >= 14 && /[a-z]/.test(cleanName) && /[A-Z]/.test(cleanName)) {
       let caseTransitions = 0;
       for (let i = 0; i < cleanName.length - 1; i++) {
         const isUp1 = cleanName[i] === cleanName[i].toUpperCase();
         const isUp2 = cleanName[i + 1] === cleanName[i + 1].toUpperCase();
         if (isUp1 !== isUp2) caseTransitions++;
       }
-      if (caseTransitions >= 2) {
+      if (caseTransitions >= 4) {
         return { isSpam: true, reason: 'gibberish_name_transitions' };
       }
     }
-    // Pattern B: 4+ consecutive consonants in name or zero vowels in 4+ char name
-    if (/[bcdfghjklmnpqrstvwxyzBCDFGHJKLMNPQRSTVWXYZ]{4,}/.test(cleanName) || (!cleanName.includes(' ') && cleanName.length >= 4 && !/[aeiouyAEIOUY]/.test(cleanName))) {
+    // Pattern B: 6+ consecutive consonants (avoids blocking Schmidt, Armstrong, Blackstone, Northstar)
+    if (/[bcdfghjklmnpqrstvwxyzBCDFGHJKLMNPQRSTVWXYZ]{6,}/.test(cleanName) || (!cleanName.includes(' ') && cleanName.length >= 6 && !vowelRegex.test(cleanName))) {
       return { isSpam: true, reason: 'gibberish_name_consonants' };
     }
   }
@@ -315,12 +344,18 @@ function checkIsSpamLead(body) {
   // 4. Company heuristic: Bot generator patterns (e.g. Usjjpta LLC, Xmlwh LLC)
   if (company && typeof company === 'string') {
     const cleanCo = company.trim();
-    if (/[bcdfghjklmnpqrstvwxyzBCDFGHJKLMNPQRSTVWXYZ]{4,}/.test(cleanCo)) {
+    const allowedAcronyms = new Set([
+      'LLC', 'LTD', 'PLLC', 'LLLP', 'GMBH', 'SRL', 'SAPI', 'CORP', 'TECH',
+      'MGMT', 'INTL', 'HLDG', 'DIST', 'MKT', 'PR', 'B2B', 'USA', 'MX', 'UK',
+      'EU', 'INC', 'CO', 'GROUP', 'GRP', 'BRANDS', 'BRNDS', 'SPIRITS', 'CRFT'
+    ]);
+    if (/[bcdfghjklmnpqrstvwxyzBCDFGHJKLMNPQRSTVWXYZ]{6,}/.test(cleanCo)) {
       return { isSpam: true, reason: 'gibberish_company_consonants' };
     }
     const words = cleanCo.split(/\s+/);
-    for (const w of words) {
-      if (w.length >= 4 && !/[aeiouyAEIOUY]/.test(w) && w.toUpperCase() !== 'CORP' && w.toUpperCase() !== 'TECH') {
+    for (const rawW of words) {
+      const w = rawW.replace(/[^a-zA-ZáéíóúüÁÉÍÓÚÜ]/g, '');
+      if (w.length >= 5 && !vowelRegex.test(w) && !allowedAcronyms.has(w.toUpperCase())) {
         return { isSpam: true, reason: 'gibberish_company_no_vowels' };
       }
     }
@@ -331,7 +366,7 @@ function checkIsSpamLead(body) {
     const [localPart] = email.split('@');
     if (localPart) {
       const dotCount = (localPart.match(/\./g) || []).length;
-      if (dotCount >= 3) {
+      if (dotCount >= 5) {
         return { isSpam: true, reason: 'excessive_dots_in_email' };
       }
     }

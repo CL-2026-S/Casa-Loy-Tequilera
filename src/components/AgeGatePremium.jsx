@@ -165,7 +165,9 @@ export default function AgeGatePremium({ onVerify, lang, setLang }) {
 
   const countryName = lang === "es"
     ? countryData[selectedCountry]?.nameEs
-    : countryData[selectedCountry]?.nameE  // Framer Motion variants for cinematic fade, zoom and blur transition
+    : countryData[selectedCountry]?.nameEn;
+
+  // Framer Motion variants for cinematic fade, zoom and blur transition
   const pageVariants = {
     initial: { 
       opacity: 0,
