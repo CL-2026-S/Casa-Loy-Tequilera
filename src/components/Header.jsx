@@ -171,20 +171,23 @@ export default function Header({ lang, setLang, t, page, setPage }) {
             <span className={getUnderlineClass("about")} />
           </Link>
 
-          {/* Column 3: Maquila de Tequila / Private Label (Refined Subtle Highlight) */}
+          {/* Column 3: Maquila de Tequila / Private Label (Editorial Tab — No Rectangle Box) */}
           <Link
             to={getPath("maquilas")}
-            className={`px-3 py-1 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.11em] font-semibold transition-all duration-300 whitespace-nowrap flex items-center justify-center rounded-none select-none cursor-pointer ${
+            className={`px-3.5 py-2 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.11em] font-semibold transition-all duration-300 whitespace-nowrap inline-flex items-center gap-1.5 select-none cursor-pointer border-b-2 ${
               page === "maquilas" || page === "test2mbb" || page === "maquilas-v3" || page === "maquilas-v4"
                 ? isDarkHeroPage && !scrolled
-                  ? "bg-[#C7A26A]/22 border border-[#C7A26A]/70 text-white"
-                  : "bg-[#8C4723]/14 border border-[#8C4723]/55 text-[#5B2A24]"
+                  ? "border-[#FDA377] bg-gradient-to-b from-transparent via-[#C7A26A]/15 to-[#C7A26A]/30 text-white"
+                  : "border-[#8C4723] bg-gradient-to-b from-transparent via-[#8C4723]/[0.07] to-[#8C4723]/[0.18] text-[#5B2A24]"
                 : isDarkHeroPage && !scrolled
-                  ? "bg-white/[0.07] border border-[#C7A26A]/45 text-white hover:bg-[#C7A26A]/20 hover:border-[#C7A26A]/80"
-                  : "bg-[#8C4723]/[0.06] border border-[#8C4723]/30 text-[#5B2A24] hover:bg-[#8C4723]/14 hover:border-[#8C4723]/60"
+                  ? "border-[#C7A26A]/85 bg-gradient-to-b from-transparent via-[#C7A26A]/8 to-[#C7A26A]/22 text-white hover:border-[#FDA377] hover:to-[#8C4723]/35"
+                  : "border-[#8C4723]/75 bg-gradient-to-b from-transparent via-[#8C4723]/[0.04] to-[#8C4723]/[0.13] text-[#5B2A24] hover:border-[#8C4723] hover:to-[#8C4723]/[0.20]"
             }`}
           >
-            {t.nav.bottling}
+            <span className={`text-[9px] leading-none ${isDarkHeroPage && !scrolled ? "text-[#FDA377]" : "text-[#8C4723]"}`}>
+              ✦
+            </span>
+            <span>{t.nav.bottling}</span>
           </Link>
 
           {/* Column 4: Nuestras Marcas */}
@@ -317,13 +320,16 @@ export default function Header({ lang, setLang, t, page, setPage }) {
               <Link
                 to={getPath("maquilas")}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`font-navigation text-navigation text-left px-3 py-2 border transition-all duration-300 flex items-center justify-between ${
+                className={`font-navigation text-navigation text-left pl-3.5 pr-2 py-2 border-l-2 transition-all duration-300 flex items-center justify-between ${
                   page === "maquilas" || page === "maquilas-v3" || page === "maquilas-v4" || page === "test2mbb"
-                    ? "bg-[#8C4723]/14 border-[#8C4723]/55 text-[#5B2A24] font-semibold"
-                    : "bg-[#8C4723]/[0.05] border-[#8C4723]/25 text-[#5B2A24] font-semibold hover:bg-[#8C4723]/12"
+                    ? "border-[#8C4723] bg-gradient-to-r from-[#8C4723]/16 to-transparent text-[#5B2A24] font-semibold"
+                    : "border-[#8C4723]/75 bg-gradient-to-r from-[#8C4723]/10 to-transparent text-[#5B2A24] font-semibold hover:from-[#8C4723]/18"
                 }`}
               >
-                <span>{t.nav.bottling}</span>
+                <span className="inline-flex items-center gap-2">
+                  <span className="text-[10px] text-[#8C4723]">✦</span>
+                  <span>{t.nav.bottling}</span>
+                </span>
                 <span className="text-xs text-[#8C4723]">→</span>
               </Link>
               <Link
