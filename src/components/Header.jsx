@@ -171,23 +171,22 @@ export default function Header({ lang, setLang, t, page, setPage }) {
             <span className={getUnderlineClass("about")} />
           </Link>
 
-          {/* Column 3: Maquila de Tequila / Private Label (Editorial Tab — No Rectangle Box) */}
+          {/* Column 3: Maquila de Tequila / Private Label (Top-Anchored Hanging Tab) */}
           <Link
             to={getPath("maquilas")}
-            className={`px-3.5 py-2 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.11em] font-semibold transition-all duration-300 whitespace-nowrap inline-flex items-center gap-1.5 select-none cursor-pointer border-b-2 ${
+            className={`self-start px-4 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.11em] font-semibold transition-all duration-300 whitespace-nowrap flex items-center justify-center rounded-b-xl border-x border-b border-t-0 select-none cursor-pointer ${
+              scrolled ? "h-[58px] pt-[14px]" : "h-[64px] pt-[16px]"
+            } ${
               page === "maquilas" || page === "test2mbb" || page === "maquilas-v3" || page === "maquilas-v4"
                 ? isDarkHeroPage && !scrolled
-                  ? "border-[#FDA377] bg-gradient-to-b from-transparent via-[#C7A26A]/15 to-[#C7A26A]/30 text-white"
-                  : "border-[#8C4723] bg-gradient-to-b from-transparent via-[#8C4723]/[0.07] to-[#8C4723]/[0.18] text-[#5B2A24]"
+                  ? "bg-[#8C4723]/80 backdrop-blur-md border-[#FDA377]/75 text-white"
+                  : "bg-[#8C4723] border-[#8C4723] text-white"
                 : isDarkHeroPage && !scrolled
-                  ? "border-[#C7A26A]/85 bg-gradient-to-b from-transparent via-[#C7A26A]/8 to-[#C7A26A]/22 text-white hover:border-[#FDA377] hover:to-[#8C4723]/35"
-                  : "border-[#8C4723]/75 bg-gradient-to-b from-transparent via-[#8C4723]/[0.04] to-[#8C4723]/[0.13] text-[#5B2A24] hover:border-[#8C4723] hover:to-[#8C4723]/[0.20]"
+                  ? "bg-[#1C1A19]/40 backdrop-blur-md border-[#C7A26A]/60 text-white hover:bg-[#8C4723]/75 hover:border-[#FDA377]/80"
+                  : "bg-[#F4E7D8]/90 border-[#8C4723]/40 text-[#5B2A24] hover:bg-[#8C4723] hover:border-[#8C4723] hover:text-white"
             }`}
           >
-            <span className={`text-[9px] leading-none ${isDarkHeroPage && !scrolled ? "text-[#FDA377]" : "text-[#8C4723]"}`}>
-              ✦
-            </span>
-            <span>{t.nav.bottling}</span>
+            {t.nav.bottling}
           </Link>
 
           {/* Column 4: Nuestras Marcas */}
