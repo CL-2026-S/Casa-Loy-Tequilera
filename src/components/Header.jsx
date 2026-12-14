@@ -171,19 +171,17 @@ export default function Header({ lang, setLang, t, page, setPage }) {
             <span className={getUnderlineClass("about")} />
           </Link>
 
-          {/* Column 3: Maquila de Tequila / Private Label (Top-Anchored Hanging Tab) */}
+          {/* Column 3: Maquila de Tequila / Private Label (Luxury Folder Tab — Soft Bottom Hairline Only) */}
           <Link
             to={getPath("maquilas")}
-            className={`self-start px-4 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.11em] font-semibold transition-all duration-300 whitespace-nowrap flex items-center justify-center rounded-b-xl border-x border-b border-t-0 select-none cursor-pointer ${
-              scrolled ? "h-[58px] pt-[14px]" : "h-[64px] pt-[16px]"
-            } ${
+            className={`px-4 py-1.5 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.11em] font-semibold transition-all duration-300 whitespace-nowrap flex items-center justify-center rounded-t-md select-none cursor-pointer ${
               page === "maquilas" || page === "test2mbb" || page === "maquilas-v3" || page === "maquilas-v4"
                 ? isDarkHeroPage && !scrolled
-                  ? "bg-[#8C4723]/80 backdrop-blur-md border-[#FDA377]/75 text-white"
-                  : "bg-[#8C4723] border-[#8C4723] text-white"
+                  ? "bg-[#8C4723]/38 backdrop-blur-sm border-b-[1.5px] border-[#FDA377] text-white"
+                  : "bg-[#E8D7C0] border-b-[1.5px] border-[#8C4723] text-[#5B2A24]"
                 : isDarkHeroPage && !scrolled
-                  ? "bg-[#1C1A19]/40 backdrop-blur-md border-[#C7A26A]/60 text-white hover:bg-[#8C4723]/75 hover:border-[#FDA377]/80"
-                  : "bg-[#F4E7D8]/90 border-[#8C4723]/40 text-[#5B2A24] hover:bg-[#8C4723] hover:border-[#8C4723] hover:text-white"
+                  ? "bg-white/[0.09] backdrop-blur-sm border-b border-[#C7A26A]/80 text-white hover:bg-[#8C4723]/40 hover:border-[#FDA377]"
+                  : "bg-[#EFE4D4]/80 border-b border-[#8C4723]/65 text-[#5B2A24] hover:bg-[#E7D4B8] hover:border-[#8C4723]"
             }`}
           >
             {t.nav.bottling}
