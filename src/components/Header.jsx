@@ -171,15 +171,17 @@ export default function Header({ lang, setLang, t, page, setPage }) {
             <span className={getUnderlineClass("about")} />
           </Link>
 
-          {/* Column 3: Maquila de Tequila / Private Label (Highlighted B2B Pill) */}
+          {/* Column 3: Maquila de Tequila / Private Label (Refined Subtle Highlight) */}
           <Link
             to={getPath("maquilas")}
-            className={`h-9 px-4 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.12em] font-semibold transition-all duration-300 whitespace-nowrap flex items-center justify-center rounded-none select-none cursor-pointer ${
+            className={`px-3 py-1 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.11em] font-semibold transition-all duration-300 whitespace-nowrap flex items-center justify-center rounded-none select-none cursor-pointer ${
               page === "maquilas" || page === "test2mbb" || page === "maquilas-v3" || page === "maquilas-v4"
-                ? "bg-[#8C4723] border border-[#8C4723] text-white shadow-[0_2px_12px_rgba(140,71,35,0.3)]"
+                ? isDarkHeroPage && !scrolled
+                  ? "bg-[#C7A26A]/22 border border-[#C7A26A]/70 text-white"
+                  : "bg-[#8C4723]/14 border border-[#8C4723]/55 text-[#5B2A24]"
                 : isDarkHeroPage && !scrolled
-                  ? "bg-[#8C4723]/30 border border-[#C7A26A]/85 text-white hover:bg-[#8C4723] hover:border-[#8C4723] shadow-[0_2px_12px_rgba(0,0,0,0.28)]"
-                  : "bg-[#F4E7D8] border border-[#8C4723]/55 text-[#5B2A24] hover:bg-[#8C4723] hover:border-[#8C4723] hover:text-white shadow-[0_1px_8px_rgba(140,71,35,0.12)]"
+                  ? "bg-white/[0.07] border border-[#C7A26A]/45 text-white hover:bg-[#C7A26A]/20 hover:border-[#C7A26A]/80"
+                  : "bg-[#8C4723]/[0.06] border border-[#8C4723]/30 text-[#5B2A24] hover:bg-[#8C4723]/14 hover:border-[#8C4723]/60"
             }`}
           >
             {t.nav.bottling}
@@ -315,14 +317,14 @@ export default function Header({ lang, setLang, t, page, setPage }) {
               <Link
                 to={getPath("maquilas")}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`font-navigation text-navigation text-left px-3.5 py-2.5 border transition-all duration-300 flex items-center justify-between ${
+                className={`font-navigation text-navigation text-left px-3 py-2 border transition-all duration-300 flex items-center justify-between ${
                   page === "maquilas" || page === "maquilas-v3" || page === "maquilas-v4" || page === "test2mbb"
-                    ? "bg-[#8C4723] border-[#8C4723] text-white font-semibold"
-                    : "bg-[#F4E7D8] border-[#8C4723]/50 text-[#5B2A24] font-semibold hover:bg-[#8C4723] hover:text-white"
+                    ? "bg-[#8C4723]/14 border-[#8C4723]/55 text-[#5B2A24] font-semibold"
+                    : "bg-[#8C4723]/[0.05] border-[#8C4723]/25 text-[#5B2A24] font-semibold hover:bg-[#8C4723]/12"
                 }`}
               >
                 <span>{t.nav.bottling}</span>
-                <span className="text-xs">→</span>
+                <span className="text-xs text-[#8C4723]">→</span>
               </Link>
               <Link
                 to={getPath("brands")}
