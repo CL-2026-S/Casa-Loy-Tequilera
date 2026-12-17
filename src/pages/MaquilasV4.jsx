@@ -81,6 +81,69 @@ function getUtmParams() {
   };
 }
 
+// Reusable Cal.com script initializer
+function mountCalInline(selector) {
+  if (typeof window === "undefined") return;
+  const container = document.querySelector(selector);
+  if (container) {
+    container.innerHTML = "";
+  }
+
+  (function (C, A, L) {
+    let p = function (a, ar) {
+      a.q.push(ar);
+    };
+    let d = C.document;
+    C.Cal =
+      C.Cal ||
+      function () {
+        let cal = C.Cal;
+        let ar = arguments;
+        if (!cal.loaded) {
+          cal.ns = {};
+          cal.q = cal.q || [];
+          d.head.appendChild(d.createElement("script")).src = A;
+          cal.loaded = true;
+        }
+        if (ar[0] === L) {
+          const api = function () {
+            p(api, arguments);
+          };
+          const namespace = ar[1];
+          api.q = api.q || [];
+          if (typeof namespace === "string") {
+            cal.ns[namespace] = cal.ns[namespace] || api;
+            p(cal.ns[namespace], ar);
+            p(cal, ["initNamespace", namespace]);
+          } else {
+            p(cal, ar);
+          }
+          return;
+        }
+        p(cal, ar);
+      };
+  })(window, "https://app.cal.com/embed/embed.js", "init");
+
+  if (window.Cal) {
+    window.Cal("init", { origin: "https://cal.com" });
+    window.Cal("inline", {
+      elementOrSelector: selector,
+      calLink: "internationalcasaloy",
+      config: {
+        layout: "month_view",
+        theme: "light",
+        timeZone: "America/Mexico_City",
+        timezone: "America/Mexico_City"
+      }
+    });
+    window.Cal("ui", {
+      styles: { branding: { brandColor: "#8C4723" } },
+      hideEventTypeDetails: false,
+      layout: "month_view"
+    });
+  }
+}
+
 const COUNTRY_CODES = [
   { code: "1", label: "🇺🇸 / 🇨🇦 +1" },
   { code: "52", label: "🇲🇽 +52" },
@@ -106,31 +169,33 @@ export default function MaquilasV4({ lang = "es" }) {
   };
 
   // =========================================================================
-  // 1. UNIFIED HERO DIAGNOSTIC QUIZ (4 STEPS + POST-QUALIFICATION CAL.COM)
+  // 1. UNIFIED HERO DIAGNOSTIC (4 CONSISTENT STEPS + POST-QUALIFICATION CAL)
   // =========================================================================
   const [quizStep, setQuizStep] = useState(1);
   const [quizRenderTime] = useState(() => Date.now());
   const [quizAnswers, setQuizAnswers] = useState({
     profile: "",
     solution: "",
-    stage: ""
+    market: ""
   });
   const [contactForm, setContactForm] = useState({
     name: "",
     company: "",
-    lada: isEs ? "52" : "1",
+    lada: "",
     phone: "",
     email: "",
+    volume: "",
     fax_website: ""
   });
+  const effectiveLada = contactForm.lada || (isEs ? "52" : "1");
   const [quizTurnstile, setQuizTurnstile] = useState("");
   const [isSubmittingQuiz, setIsSubmittingQuiz] = useState(false);
   const [quizError, setQuizError] = useState("");
   const [showPostQuizCal, setShowPostQuizCal] = useState(false);
 
-  useEffect(() => {
-    setContactForm((prev) => ({ ...prev, lada: isEs ? "52" : "1" }));
-  }, [isEs]);
+  // Dedicated Technical Call Section Calendar State
+  const [showCallEmbed, setShowCallEmbed] = useState(false);
+  const [showScheduler, setShowScheduler] = useState(true);
 
   const handleQuizVerify = useCallback((token) => setQuizTurnstile(token), []);
   const handleQuizExpire = useCallback(() => setQuizTurnstile(""), []);
@@ -149,7 +214,7 @@ export default function MaquilasV4({ lang = "es" }) {
       }));
       setQuizStep(targetStep);
       setShowPostQuizCal(false);
-    } else if (quizStep === 5) {
+    } else {
       setQuizStep(1);
       setShowPostQuizCal(false);
     }
@@ -161,14 +226,22 @@ export default function MaquilasV4({ lang = "es" }) {
     }
   };
 
+  const jumpToTechnicalCall = () => {
+    setShowCallEmbed(true);
+    const el = document.getElementById("llamada-tecnica");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   const handleQuizSubmit = async (e) => {
     e.preventDefault();
     setQuizError("");
     if (!contactForm.name.trim() || !contactForm.email.trim() || !contactForm.phone.trim()) {
       setQuizError(
         isEs
-          ? "Ingresa tu nombre, correo y teléfono para poder contactarte."
-          : "Please enter your name, email, and phone number."
+          ? "Ingresa tu nombre, correo electrónico y teléfono para poder contactarte."
+          : "Please enter your name, email address, and phone number so our team can reach you."
       );
       return;
     }
@@ -183,12 +256,13 @@ export default function MaquilasV4({ lang = "es" }) {
           name: contactForm.name.trim(),
           company: contactForm.company.trim(),
           email: contactForm.email.trim(),
-          lada: contactForm.lada,
+          lada: effectiveLada,
           phone: contactForm.phone.trim(),
           profile: quizAnswers.profile,
           solution: quizAnswers.solution,
-          objective: quizAnswers.profile,
-          stage: quizAnswers.stage,
+          objective: quizAnswers.market || quizAnswers.profile,
+          stage: quizAnswers.market,
+          volume: contactForm.volume.trim(),
           lang,
           origin: isEs ? "maquiladetequila_v4" : "private_label_v4",
           lead_source_form: "quiz_v4",
@@ -206,7 +280,7 @@ export default function MaquilasV4({ lang = "es" }) {
           language: lang,
           profile: quizAnswers.profile,
           solution: quizAnswers.solution,
-          stage: quizAnswers.stage
+          market: quizAnswers.market
         });
       } else {
         setQuizError(
@@ -227,8 +301,16 @@ export default function MaquilasV4({ lang = "es" }) {
   };
 
   const handleResetQuiz = () => {
-    setQuizAnswers({ profile: "", solution: "", stage: "" });
-    setContactForm({ name: "", company: "", lada: isEs ? "52" : "1", phone: "", email: "", fax_website: "" });
+    setQuizAnswers({ profile: "", solution: "", market: "" });
+    setContactForm({
+      name: "",
+      company: "",
+      lada: "",
+      phone: "",
+      email: "",
+      volume: "",
+      fax_website: ""
+    });
     setQuizTurnstile("");
     setQuizError("");
     setShowPostQuizCal(false);
@@ -242,32 +324,62 @@ export default function MaquilasV4({ lang = "es" }) {
 
     if (sol.includes("granel") || sol.includes("bulk") || prof.includes("granel") || prof.includes("bulk")) {
       return isEs
-        ? { badge: "Ruta sugerida · Tequila a Granel", focus: "100% Agave o Mixto en IBC Totes 1,000L o autotanques con certificado CRT y cromatografía." }
-        : { badge: "Suggested Path · Bulk Tequila", focus: "100% Agave or Mixto in 1,000L IBC totes or tankers with CRT certificates & lab COA." };
+        ? {
+            badge: "Ruta sugerida · Tequila a granel",
+            focus: "Tequila 100% agave o mixto en autotanques certificados o IBC de 1,000 L, con reporte fisicoquímico y cromatografía en cada despacho."
+          }
+        : {
+            badge: "Suggested Path · Bulk Tequila",
+            focus: "100% Agave or Mixto tequila in certified road tankers or 1,000 L IBC totes, backed by lab COA and gas chromatography on every shipment."
+          };
     }
-    if (sol.includes("cambio") || sol.includes("igualaci") || sol.includes("switch") || prof.includes("existente") || prof.includes("existing")) {
+    if (
+      sol.includes("cambio") ||
+      sol.includes("igualaci") ||
+      sol.includes("switch") ||
+      sol.includes("transition") ||
+      prof.includes("existente") ||
+      prof.includes("existing")
+    ) {
       return isEs
-        ? { badge: "Ruta sugerida · Cambio de Destilería", focus: "Igualación exacta en laboratorio por cromatografía, lotes puente y transferencia ante el CRT." }
-        : { badge: "Suggested Path · Distillery Transfer", focus: "In-house gas chromatography liquid matching, buffer inventory, and guided CRT transfer." };
+        ? {
+            badge: "Ruta sugerida · Cambio de destilería",
+            focus: "Replicamos tu perfil actual con cromatografía de gases in-house y planeamos lotes de seguridad antes de transferir tu marca ante el CRT."
+          }
+        : {
+            badge: "Suggested Path · Distillery Transition",
+            focus: "In-house gas chromatography profile matching, planned buffer inventory, and guided CRT brand transfer with zero stockouts."
+          };
     }
     if (sol.includes("co-packing") || sol.includes("envasado") || sol.includes("bottling")) {
       return isEs
-        ? { badge: "Ruta sugerida · Envasado & Co-Packing", focus: "Tanques dedicados TEN-01 (20,000+ L), línea automatizada e inspección en mesa lumínica." }
-        : { badge: "Suggested Path · Co-Packing & Bottling", focus: "Dedicated TEN-01 tanks (20,000+ L), automated bottling, and light-table optical QA." };
+        ? {
+            badge: "Ruta sugerida · Envasado y co-packing",
+            focus: "Envasado de exportación con llenado volumétrico, tapón irrellenable, etiquetado e inspección lumínica botella a botella."
+          }
+        : {
+            badge: "Suggested Path · Export Co-Packing & Bottling",
+            focus: "Export-ready bottling with precision volumetric filling, non-refillable closures, labeling, and bottle-by-bottle light-table inspection."
+          };
     }
     return isEs
-      ? { badge: "Ruta sugerida · Marca Privada Llave en Mano", focus: "Formulación exclusiva bajo NDA, trámites CRT/IMPI/TTB, insumos y envasado de exportación." }
-      : { badge: "Suggested Path · Turnkey Private Label", focus: "Exclusive Tasting Lab profiling under NDA, CRT/TTB compliance, packaging, and export bottling." };
+      ? {
+          badge: "Ruta sugerida · Marca privada llave en mano",
+          focus: "Formulación exclusiva bajo NDA, acompañamiento ante el CRT, el IMPI y el TTB, botella, etiqueta y preparación para exportar."
+        }
+      : {
+          badge: "Suggested Path · Turnkey Private Label",
+          focus: "Exclusive Tasting Lab formulation under NDA, guided CRT, trademark & US TTB filings, packaging sourcing, and export-ready bottling."
+        };
   };
 
   // =========================================================================
-  // 2. INFRASTRUCTURE, FAQS & POST-QUALIFICATION CAL.COM
+  // 2. INFRASTRUCTURE, FAQS & CAL.COM SCHEDULERS
   // =========================================================================
   const [activeStation, setActiveStation] = useState(0);
   const [activeStationImage, setActiveStationImage] = useState(0);
   const [activeFaqTab, setActiveFaqTab] = useState("founders");
   const [openFaqKey, setOpenFaqKey] = useState("founders-0");
-  const [showScheduler, setShowScheduler] = useState(true);
 
   useEffect(() => {
     const fetchSiteSettings = async () => {
@@ -288,441 +400,527 @@ export default function MaquilasV4({ lang = "es" }) {
 
   useEffect(() => {
     if (!showScheduler || quizStep !== 5 || !showPostQuizCal) return;
-
-    (function (C, A, L) {
-      let p = function (a, ar) { a.q.push(ar); };
-      let d = C.document;
-      C.Cal = C.Cal || function () {
-        let cal = C.Cal;
-        let ar = arguments;
-        if (!cal.loaded) {
-          cal.ns = {};
-          cal.q = cal.q || [];
-          d.head.appendChild(d.createElement("script")).src = A;
-          cal.loaded = true;
-        }
-        if (ar[0] === L) {
-          const api = function () { p(api, arguments); };
-          const namespace = ar[1];
-          api.q = api.q || [];
-          if (typeof namespace === "string") {
-            cal.ns[namespace] = cal.ns[namespace] || api;
-            p(cal.ns[namespace], ar);
-            p(cal, ["initNamespace", namespace]);
-          } else p(cal, ar);
-          return;
-        }
-        p(cal, ar);
-      };
-    })(window, "https://app.cal.com/embed/embed.js", "init");
-
-    if (window.Cal) {
-      window.Cal("init", { origin: "https://cal.com" });
-      window.Cal("inline", {
-        elementOrSelector: "#cal-inline-post-quiz",
-        calLink: "internationalcasaloy",
-        config: {
-          layout: "month_view",
-          theme: "light",
-          timeZone: "America/Mexico_City",
-          timezone: "America/Mexico_City"
-        }
-      });
-      window.Cal("ui", {
-        styles: { branding: { brandColor: "#8C4723" } },
-        hideEventTypeDetails: false,
-        layout: "month_view"
-      });
-    }
+    mountCalInline("#cal-inline-post-quiz");
   }, [showScheduler, quizStep, showPostQuizCal]);
 
+  useEffect(() => {
+    if (!showScheduler || !showCallEmbed) return;
+    mountCalInline("#cal-inline-section-v4");
+  }, [showScheduler, showCallEmbed]);
+
   // =========================================================================
-  // 3. CONCISE EDITORIAL BILINGUAL DICTIONARY (CASA LOY TONE · ZERO FLUFF)
+  // 3. BILINGUAL EDITORIAL DICTIONARY (ES APPROVED COPY + NATIVE EN SELL LINES)
   // =========================================================================
   const content = {
     es: {
-      // §1 Hero (Clean, cinematic, airy)
-      heroEyebrow: "DESTILERÍA FAMILIAR · NOM 1633 · LOS ALTOS DE JALISCO",
-      heroH1Line1: "Crea o Escala tu",
-      heroH1Line2: "Marca de Tequila",
-      heroItalic: "Directo con destilería. Sin intermediarios.",
+      // §1 Hero
+      heroEyebrow: "Destilería NOM 1633 · Los Altos de Jalisco · Desde 1992",
+      heroH1: "Crea o escala tu marca de tequila",
       heroDesc:
-        "Marca privada llave en mano, cambio de destilería y tequila a granel respaldados por 3,600 hectáreas de agave propio y acompañamiento ante CRT, IMPI y TTB.",
-      heroLinkModels: "Ver rutas de producción ↓",
-      heroLinkProcess: "Ver el proceso ↓",
+        "Directo con destilería. Marca privada llave en mano, cambio de destilería y tequila a granel, respaldados por 3,600 ha de agave propio y acompañamiento ante el CRT, el IMPI y el TTB.",
+      heroOriginLine:
+        "Una destilería familiar de tres generaciones en Los Altos de Jalisco, cultivando agave desde 1992.",
+      ctaPrimary: "Cuéntanos tu proyecto →",
+      ctaSecondary: "Agenda 30 min con nuestro equipo de marcas privadas",
+      ctaMicrocopy:
+        "Confidencial bajo NDA · Primero entendemos tu proyecto; después te proponemos la ruta adecuada.",
 
-      // Hero Diagnostic Card (Editorial Ivory)
-      quizEyebrow: "DIAGNÓSTICO DE PROYECTO",
-      quizTitle: "Cuéntanos tu proyecto en 3 pasos para contactarte con la ruta adecuada",
-      quizNda: "Confidencial bajo NDA · Exclusivo proyectos comerciales B2B",
+      // Hero Diagnostic Card (4 consistent steps)
+      quizEyebrow: "Diagnóstico de proyecto",
+      quizStepBadge: (step) => `Paso ${step} de 4`,
+      quizTitle: "Cuéntanos tu proyecto en 4 pasos para proponerte la ruta adecuada",
+      quizNda: "Confidencial · NDA disponible para todo proyecto · NOM 1633 CRT",
       backBtn: "← Anterior",
-      step1Title: "1. ¿Cuál describe mejor tu situación?",
+      step1Title: "1. ¿En qué punto está tu proyecto?",
       step1Opts: [
-        { title: "Nueva Marca", desc: "Crear mi marca desde cero" },
-        { title: "Marca Existente", desc: "Cambiar o mejorar destilería" },
-        { title: "Distribuidor / Importador", desc: "Marca propia para mi red" },
-        { title: "Tequila a Granel", desc: "IBC totes o autotanques" }
+        { title: "Nueva marca", desc: "Quiero crear mi marca desde cero" },
+        { title: "Marca existente", desc: "Quiero cambiar de destilería sin quedarme sin inventario" },
+        { title: "Distribuidor o importador", desc: "Quiero sumar tequila a mi portafolio" },
+        { title: "Comprador a granel", desc: "Necesito volumen continuo con un perfil definido" }
       ],
-      step2Title: "2. ¿Qué servicio necesitas?",
+      step2Title: "2. ¿Qué ruta necesitas?",
       step2Opts: [
-        "Marca Privada Llave en Mano",
-        "Igualación de Perfil y Cambio de Destilería",
-        "Suministro de Tequila a Granel (100% Agave / Mixto)",
-        "Envasado & Co-Packing de Exportación"
+        "Marca privada llave en mano",
+        "Cambio de destilería e igualación de perfil",
+        "Tequila a granel (100% agave o mixto)",
+        "Envasado y co-packing de exportación"
       ],
-      step3Title: "3. ¿En qué etapa se encuentra tu proyecto?",
+      step3Title: "3. ¿Cuál es tu mercado meta principal?",
       step3Opts: [
-        "Listo para iniciar producción o transferencia",
-        "Planeando lanzamiento comercial",
-        "Comparando destilerías para mi marca",
-        "Explorando proceso y viabilidad"
+        "Estados Unidos y Canadá",
+        "México y Latinoamérica",
+        "Unión Europea, Reino Unido o Suiza",
+        "Asia u otros mercados internacionales"
       ],
-      step4Title: "¿A dónde te contacta nuestro equipo?",
+      step4Title: "4. ¿Dónde te contacta nuestro equipo?",
       fieldName: "Nombre completo *",
+      fieldCompany: "Empresa o marca",
       fieldEmail: "Correo electrónico *",
-      fieldPhone: "Teléfono / WhatsApp *",
-      fieldCompany: "Empresa o marca (opcional)",
-      quizSubmitBtn: "Enviar y Recibir Contacto →",
+      fieldPhone: "WhatsApp o teléfono *",
+      fieldVolume: "Volumen estimado o notas breves (opcional)",
+      quizSubmitBtn: "Cuéntanos tu proyecto →",
       quizSubmitting: "Enviando...",
-      quizSuccessTitle: "Diagnóstico Recibido",
+      quizSuccessTitle: "Diagnóstico recibido",
       quizSuccessDesc:
-        "Nuestro equipo comercial ya tiene el contexto de tu proyecto y te contactará directamente para revisar viabilidad y siguientes pasos.",
-      quizUnlockCalBtn: "Agendar Videollamada Técnica (30 min)",
+        "Nuestro equipo de marcas privadas ya tiene el contexto de tu proyecto y te contactará directamente para conocer tus necesidades, de forma confidencial y bajo NDA.",
+      quizUnlockCalBtn: "Elegir fecha y hora para llamada de 30 min →",
       quizHideCalBtn: "Ocultar calendario",
-      quizCalExternal: "Abrir en nueva pestaña ↗",
-      quizWaFollowup: "Seguimiento por WhatsApp",
+      quizCalExternal: "Abrir calendario en nueva pestaña ↗",
+      quizWaFollowup: "Dar seguimiento por WhatsApp",
       quizReset: "Nuevo diagnóstico",
 
-      // §2 Trust Strip (Single refined Casa Loy line with ✦)
+      // §2 Trust Strip (100% verified data)
       trustItems: [
         "NOM 1633 CRT",
-        "3,600 Has. Agave Propio",
-        "13.5M L Capacidad",
-        "1.2M L Cava",
-        "20+ Países",
-        "USDA · EU Organic · KMD Kosher"
+        "3,600 ha de agave propio",
+        "13.5 M L de capacidad",
+        "USDA Organic",
+        "Orgánico UE",
+        "Kosher KMD"
       ],
 
-      // §3 Production Models
-      modelsEyebrow: "RUTAS DE PRODUCCIÓN",
-      modelsTitle: "Tres Caminos Claros Según tu Etapa",
-      modelsSub: "Elige la modalidad que corresponde a tu proyecto.",
+      // §3 Production Routes
+      modelsEyebrow: "Rutas de producción",
+      modelsTitle: "Tres modelos según tu escala",
+      modelsSub: "Para fundadores, marcas activas y distribuidores de alto volumen.",
       models: [
         {
           num: "01",
-          badge: "Nuevas Marcas",
+          badge: "Nuevas marcas",
           featured: true,
-          title: "Marca Privada Llave en Mano",
-          idealFor: "Fundadores y grupos creando una marca desde cero.",
+          title: "Marca privada llave en mano",
+          idealFor: "Tu marca completa, de la idea a la exportación.",
           bullets: [
-            "Formulación exclusiva en Tasting Lab",
-            "Guía de trámites IMPI, CRT y TTB",
-            "Insumos, vidrio y envasado de exportación",
-            "100% propiedad de tu fórmula bajo NDA"
+            "Formulación exclusiva en nuestro Tasting Lab",
+            "Acompañamiento ante el CRT, el IMPI y el TTB",
+            "Proveeduría de botella, etiquetado y preparación para exportar",
+            "Propiedad de tu receta y perfil sensorial bajo NDA"
           ],
-          cta: "Evaluar Marca Privada",
-          profileKey: "Nueva Marca",
-          solutionKey: "Marca Privada Llave en Mano"
+          cta: "Empezar mi marca →",
+          profileKey: "Nueva marca",
+          solutionKey: "Marca privada llave en mano"
         },
         {
           num: "02",
-          badge: "Marcas Activas",
+          badge: "Marcas activas",
           featured: false,
-          title: "Cambio de Destilería",
-          idealFor: "Marcas que buscan consistencia, abasto y escala.",
+          title: "Cambio de destilería",
+          idealFor: "Cambia de maquila sin quedarte sin inventario.",
           bullets: [
-            "Igualación exacta por cromatografía",
-            "Lotes puente sin detener tus ventas",
-            "Transferencia oficial ante el CRT",
-            "Respaldo de 3,600 Has. de agave propio"
+            "Replicamos tu perfil actual con cromatografía de gases in-house",
+            "Lotes de seguridad antes de transferir tu marca ante el CRT",
+            "Transferencia oficial acompañada ante el CRT",
+            "Respaldo de 3,600 ha de agave propio desde 1992"
           ],
-          cta: "Evaluar Transferencia",
-          profileKey: "Marca Existente",
-          solutionKey: "Igualación de Perfil y Cambio de Destilería"
+          cta: "Planear mi transición →",
+          profileKey: "Marca existente",
+          solutionKey: "Cambio de destilería e igualación de perfil"
         },
         {
           num: "03",
-          badge: "Gran Volumen",
+          badge: "Gran volumen",
           featured: false,
-          title: "Granel & Co-Packing",
-          idealFor: "Importadores, distribuidores y envasadoras.",
+          title: "Granel y co-packing",
+          idealFor: "Volumen constante con un perfil definido, listo para envasar o exportar.",
           bullets: [
-            "100% Agave o Mixto en IBC 1,000L o pipas",
-            "Certificado CRT y cromatografía por lote",
-            "Tanques dedicados TEN-01 (20,000+ L)",
-            "Inspección óptica en mesa lumínica"
+            "Tequila 100% agave o mixto en autotanques certificados o IBC de 1,000 L",
+            "Reporte fisicoquímico, cromatografía de gases y certificado CRT por despacho",
+            "Envasado de exportación: llenado volumétrico, tapón irrellenable y etiquetado.",
+            "Inspección lumínica botella a botella en línea de alta precisión"
           ],
-          cta: "Evaluar Granel / Co-Packing",
-          profileKey: "Tequila a Granel",
-          solutionKey: "Suministro de Tequila a Granel (100% Agave / Mixto)",
-          secondaryLink: { to: "/granel", label: "Ver Tequila a Granel →" }
+          cta: "Hablar de granel y co-packing →",
+          profileKey: "Comprador a granel",
+          solutionKey: "Tequila a granel (100% agave o mixto)",
+          secondaryLink: { to: "/granel", label: "Ver tequila a granel →" }
         }
       ],
 
-      // §4 Why Casa Loy (4 concise cards)
-      whyEyebrow: "BLINDAJE OPERATIVO",
-      whyTitle: "¿Por Qué Producir Directo en Casa Loy?",
-      whySub: "Eliminamos los riesgos clave de iniciar, migrar o escalar una marca de tequila.",
+      // §4 Why Casa Loy (6 complete reasons from approved copy)
+      whyEyebrow: "Por qué Casa Loy",
+      whyTitle: "¿Por qué producir directo en Casa Loy?",
+      whySub: "Calidad, costo y entrega continua, respaldados por infraestructura propia y trato directo.",
       risks: [
         {
           num: "01",
-          title: "Cero bloqueos regulatorios",
-          desc: "Acompañamiento real ante CRT, IMPI y TTB para evitar rechazos de etiqueta o aduana."
+          title: "Sin retrasos en registros y etiquetas",
+          desc: "Te acompañamos ante el CRT, el IMPI y el TTB para evitar rechazos de etiqueta o de aduana."
         },
         {
           num: "02",
-          title: "Cambiar sin perder ventas",
-          desc: "Replicamos tu perfil por cromatografía in-house y planeamos lotes de seguridad."
+          title: "Cambia sin quedarte sin inventario",
+          desc: "Analizamos tu tequila actual con cromatografía de gases en nuestro laboratorio, replicamos su perfil y producimos lotes de seguridad antes de transferir la marca ante el CRT."
         },
         {
           num: "03",
-          title: "Abasto propio y escala",
-          desc: "3,600 hectáreas (10.8M agaves desde 1992) y 13.5M L anuales sin intermediarios."
+          title: "Agave propio y capacidad para escalar",
+          desc: "3,600 ha de agave propio desde 1992 (10.8 millones de agaves) y 13.5 M L de capacidad que protegen tu costo por litro y aseguran el abasto."
         },
         {
           num: "04",
-          title: "Exportación a 20+ países",
-          desc: "Certificaciones NOM 1633 CRT, USDA Organic, EU Organic y KMD Kosher vigentes."
+          title: "Documentación lista para exportar",
+          desc: "Certificados de exportación del CRT, acompañamiento ante el TTB y certificaciones USDA Organic, Orgánico UE y Kosher KMD en una sola destilería."
+        },
+        {
+          num: "05",
+          title: "Control en cada lote",
+          desc: "Cada lote pasa análisis de laboratorio, validación sensorial y verificación regulatoria antes de envasarse o liberarse."
+        },
+        {
+          num: "06",
+          title: "Casa familiar, tres generaciones",
+          desc: "Historia real, trato directo y alianzas de largo plazo con cada marca."
         }
       ],
 
-      // §5 7-Phase Process (Crisp & scannable)
-      processEyebrow: "METODOLOGÍA",
-      processTitle: "De la Idea a la Exportación en 7 Fases",
+      // §5 Methodology (7 phases including updated Phase 07)
+      processEyebrow: "Metodología",
+      processTitle: "De tu idea a la reorden, en 7 fases",
       processSub: "Un camino claro y acompañado de principio a fin.",
+      processCta: "Empezar por el paso 1 →",
       processSteps: [
-        { num: "01", title: "Diagnóstico & NDA", desc: "Alcance comercial y confidencialidad." },
-        { num: "02", title: "Sesión Técnica", desc: "Ruta de destilación y requisitos." },
-        { num: "03", title: "Tasting Lab", desc: "Formulación o igualación de perfil." },
-        { num: "04", title: "CRT & TTB", desc: "Registros y aprobación de etiquetas." },
-        { num: "05", title: "Producción & QA", desc: "Destilación, cromatografía y envasado." },
-        { num: "06", title: "Exportación", desc: "Certificados CRT y despacho." },
-        { num: "07", title: "Escala", desc: "Reórdenes y crecimiento continuo." }
+        {
+          num: "01",
+          title: "Diagnóstico",
+          desc: "Analizamos volúmenes, mercado meta y especificaciones técnicas bajo NDA."
+        },
+        {
+          num: "02",
+          title: "Sesión técnica",
+          desc: "Videollamada de 30 minutos con nuestro equipo de marcas privadas para conocer tu proyecto."
+        },
+        {
+          num: "03",
+          title: "Tasting lab",
+          desc: "Te enviamos muestras hasta que apruebes tu perfil."
+        },
+        {
+          num: "04",
+          title: "Registro CRT",
+          desc: "Trámites oficiales ante el CRT, el IMPI y el TTB, y aprobación de etiquetas."
+        },
+        {
+          num: "05",
+          title: "Destilación y QA",
+          desc: "Producción a escala, cromatografía de gases lote por lote y envasado."
+        },
+        {
+          num: "06",
+          title: "Exportación",
+          desc: "Acompañamiento logístico y aduanal, certificados del CRT y documentación fitosanitaria."
+        },
+        {
+          num: "07",
+          title: "Postventa y escala",
+          desc: "Reórdenes programadas, optimización continua de márgenes y soporte técnico permanente."
+        }
       ],
 
-      // §6 Inside Casa Loy
-      insideEyebrow: "AYOTLÁN, LOS ALTOS DE JALISCO",
+      // §6 Inside Casa Loy (9 clearly numbered stations)
+      insideEyebrow: "Ayotlán, Los Altos de Jalisco",
       insideTitle: "Dentro de Casa Loy",
-      insideSub: "9 estaciones propias bajo un mismo techo: de la jima artesanal al envasado de exportación.",
+      insideSub:
+        "Recorre nuestra destilería en Ayotlán, Jalisco: 9 estaciones propias bajo un mismo techo, de la jima al envasado de exportación.",
+      insideClosingNote:
+        "¿Tu proyecto ya está formalizado? Visita en persona los hornos, autoclaves, alambiques y el laboratorio.",
+      insideSummaryToggle: "Ver resumen técnico de las 9 estaciones +",
 
-      // §7 Sustainability & Certifications
-      sustEyebrow: "ESTÁNDARES GLOBALES",
-      sustTitle: "Certificaciones & Sustentabilidad",
-      sustSub: "Acreditaciones vigentes que respaldan la entrada de tu marca a mercados exigentes.",
+      // §7 Certifications & Responsible Production
+      sustEyebrow: "Estándares globales",
+      sustTitle: "Certificaciones y producción responsable",
+      sustSub:
+        "Certificaciones vigentes para vender tu marca en EE.UU., la Unión Europea y canales especializados, con una operación responsable que respalda tu historia.",
+      certColumnEyebrow: "Documentación lista para exportar",
+      certColumnTitle: "Certificaciones oficiales",
+      certSellLine:
+        "Abre mercados sin fricción regulatoria: CRT, USDA Organic, Orgánico UE y Kosher KMD en una sola destilería.",
+      sustColumnEyebrow: "Sustentabilidad",
+      sustColumnTitle: "Una producción responsable que tu marca puede contar",
 
       // §8 Team
-      teamEyebrow: "TRATO DIRECTO · CERO INTERMEDIARIOS",
-      teamTitle: "El Equipo Detrás de tu Proyecto",
-      teamSub: "Al completar el diagnóstico, tu proyecto se asigna directamente según tu mercado.",
-      teamPrimaryCta: "Iniciar Diagnóstico",
-      teamCardCta: "Tarjeta Digital",
+      teamEyebrow: "Trato directo · sin intermediarios",
+      teamTitle: "El equipo detrás de tu proyecto",
+      teamIntro:
+        "Detrás de cada proyecto trabajan ejecutivos, project managers, maestros tequileros, laboratorio y control de calidad, cumplimiento regulatorio y coordinación de exportación. Luis y Fernanda son tu contacto directo.",
+      teamCardCta: "Ver tarjeta digital",
 
-      // §9 FAQs
-      faqEyebrow: "PREGUNTAS FRECUENTES",
-      faqTitle: "Respuestas Claras Antes de Empezar",
-      tabFounders: "Nuevas Marcas",
-      tabExisting: "Cambio de Destilería",
-      tabBulk: "Granel & Normativa",
+      // §9 Dedicated Technical Call Block (New between Team & FAQs)
+      callEyebrow: "Consultoría directa · 30 minutos",
+      callTitle: "Platica tu proyecto con nuestro equipo de marcas privadas",
+      callDesc:
+        "Una videollamada de 30 minutos con Luis Loy Bermudez, Head of Private Labels & Bulk Tequila, o con Fernanda Quintana, KAE of Private Labels, Bulk & Emerging Markets, para conocer tu proyecto: volúmenes, mercado meta y especificaciones.",
+      callBtn: "Elegir fecha y hora →",
+      callBtnHide: "Ocultar calendario",
+      callMicrocopy: "Confidencial · NDA disponible para todo proyecto",
+      callExternalLink: "Abrir en nueva pestaña ↗",
 
-      // §10 Closing CTA & Sticky Bar
-      finalCtaEyebrow: "ORIGEN REAL · NOM 1633",
-      finalCtaTitle: "Da el Primer Paso Directo con Destilería",
-      finalCtaDesc: "Completa el diagnóstico de 3 pasos y recibe orientación confidencial bajo NDA.",
-      finalCtaBtn1: "Iniciar Diagnóstico",
-      finalCtaBtn2: "Tequila a Granel",
-      stickyBtn: "Iniciar Diagnóstico →"
+      // §10 FAQs
+      faqEyebrow: "Preguntas frecuentes",
+      faqTitle: "Respuestas claras antes de empezar",
+      tabFounders: "Fundadores",
+      tabExisting: "Cambio de destilería",
+      tabBulk: "Compradores a granel",
+
+      // §11 Closing CTA & Sticky Bar
+      finalCtaEyebrow: "Origen real · NOM 1633",
+      finalCtaTitle: "Da el primer paso directo con la destilería",
+      finalCtaDesc:
+        "Completa el diagnóstico y nuestro equipo te contacta para conocer tu proyecto, de forma confidencial y bajo NDA.",
+      stickyBtn: "Cuéntanos tu proyecto →"
     },
     en: {
-      // §1 Hero
-      heroEyebrow: "FAMILY-OWNED DISTILLERY · NOM 1633 · HIGHLANDS OF JALISCO",
-      heroH1Line1: "Launch or Scale Your",
-      heroH1Line2: "Tequila Brand",
-      heroItalic: "Direct with the distillery. Zero brokers.",
+      // §1 Hero (Native US/International B2B Spirits Sell Lines)
+      heroEyebrow: "NOM 1633 Distillery · Highlands of Jalisco · Since 1992",
+      heroH1: "Launch or Scale Your Tequila Brand",
       heroDesc:
-        "Turnkey private label, seamless distillery transfer, and bulk tequila backed by 3,600 estate agave hectares and guided CRT & US TTB compliance.",
-      heroLinkModels: "View production paths ↓",
-      heroLinkProcess: "See the process ↓",
+        "Direct with the distillery. Turnkey private label, seamless distillery transitions, and bulk tequila—backed by 3,600 ha of estate-grown agave and hands-on CRT, trademark, and US TTB guidance.",
+      heroOriginLine:
+        "A three-generation family distillery in the Highlands of Jalisco, cultivating estate agave since 1992.",
+      ctaPrimary: "Tell Us About Your Project →",
+      ctaSecondary: "Book 30 Min With Our Private Label Team",
+      ctaMicrocopy:
+        "Confidential under NDA · First we understand your project; then we map the right production path.",
 
-      // Hero Diagnostic Card
-      quizEyebrow: "B2B PROJECT DIAGNOSTIC",
-      quizTitle: "Tell us about your project in 3 steps so we can guide your exact path",
-      quizNda: "Protected under NDA · Built for commercial B2B projects",
+      // Hero Diagnostic Card (4 consistent steps)
+      quizEyebrow: "Project Diagnostic",
+      quizStepBadge: (step) => `Step ${step} of 4`,
+      quizTitle: "Tell us about your project in 4 quick steps so we can map your right path",
+      quizNda: "Confidential · NDA available for every project · NOM 1633 CRT",
       backBtn: "← Back",
-      step1Title: "1. Which best describes your profile?",
+      step1Title: "1. Where is your tequila project today?",
       step1Opts: [
-        { title: "New Brand", desc: "Launching from scratch" },
-        { title: "Existing Brand", desc: "Switching distillery" },
-        { title: "Importer / Distributor", desc: "Own label for my network" },
-        { title: "Bulk Tequila", desc: "IBC totes or tankers" }
+        { title: "Founders & New Brands", desc: "Building my tequila brand from the ground up" },
+        { title: "Existing Brands", desc: "Switching distilleries without running out of stock" },
+        { title: "Importers & Distributors", desc: "Adding tequila to my commercial portfolio" },
+        { title: "Bulk Tequila Buyers", desc: "Sourcing steady volume to a defined sensory profile" }
       ],
-      step2Title: "2. What service do you need?",
+      step2Title: "2. Which production path fits your needs?",
       step2Opts: [
         "Turnkey Private Label",
-        "Liquid Matching & Distillery Switch",
-        "Bulk Tequila Supply (100% Agave / Mixto)",
-        "Export Co-Packing & Bottling"
+        "Distillery Transition & Liquid Matching",
+        "Bulk Tequila Supply (100% Agave or Mixto)",
+        "Export Bottling & Co-Packing"
       ],
-      step3Title: "3. What stage is your project in?",
+      step3Title: "3. What is your primary target market?",
       step3Opts: [
-        "Ready to start production or transfer",
-        "Planning commercial launch",
-        "Comparing distilleries for my brand",
-        "Exploring process & feasibility"
+        "United States & Canada",
+        "Mexico & Latin America",
+        "European Union, UK & Switzerland",
+        "Asia & Other Global Markets"
       ],
-      step4Title: "Where should our team reach you?",
+      step4Title: "4. Where should our private label team reach you?",
       fieldName: "Full name *",
-      fieldEmail: "Email address *",
-      fieldPhone: "Phone / WhatsApp *",
-      fieldCompany: "Company or brand (optional)",
-      quizSubmitBtn: "Submit & Connect With Team →",
+      fieldCompany: "Company or brand",
+      fieldEmail: "Work email *",
+      fieldPhone: "Phone or WhatsApp *",
+      fieldVolume: "Estimated volume or brief project notes (optional)",
+      quizSubmitBtn: "Tell Us About Your Project →",
       quizSubmitting: "Submitting...",
       quizSuccessTitle: "Diagnostic Received",
       quizSuccessDesc:
-        "Our Private Label & Bulk team has your brief and will reach out directly to walk through feasibility and next steps.",
-      quizUnlockCalBtn: "Book a 30-Min Technical Call",
+        "Our Private Label & Bulk team has your project brief and will reach out directly to understand your goals—confidentially and under NDA.",
+      quizUnlockCalBtn: "Choose a Date & Time for a 30-Min Call →",
       quizHideCalBtn: "Hide calendar",
-      quizCalExternal: "Open in new tab ↗",
+      quizCalExternal: "Open calendar in new tab ↗",
       quizWaFollowup: "Follow up on WhatsApp",
-      quizReset: "New diagnostic",
+      quizReset: "Start a new diagnostic",
 
-      // §2 Trust Strip
+      // §2 Trust Strip (100% verified data)
       trustItems: [
         "NOM 1633 CRT",
-        "3,600 Estate Hectares",
+        "3,600 ha Estate Agave",
         "13.5M L Capacity",
-        "1.2M L Cellar",
-        "20+ Countries",
-        "USDA · EU Organic · KMD Kosher"
+        "USDA Organic",
+        "EU Organic",
+        "Kosher KMD"
       ],
 
-      // §3 Production Models
-      modelsEyebrow: "PRODUCTION PATHS",
-      modelsTitle: "Three Clear Models Built for Your Stage",
-      modelsSub: "Select the route that fits your commercial goals.",
+      // §3 Production Routes
+      modelsEyebrow: "Production Paths",
+      modelsTitle: "Three Clear Models Built for Your Scale",
+      modelsSub: "Structured for ambitious founders, active brands switching producers, and high-volume buyers.",
       models: [
         {
           num: "01",
           badge: "New Brands",
           featured: true,
           title: "Turnkey Private Label",
-          idealFor: "Founders and groups launching from scratch.",
+          idealFor: "Your complete tequila brand—from concept to export.",
           bullets: [
-            "Exclusive Tasting Lab formulation",
-            "Guided CRT, trademark & US TTB filings",
-            "Glass, closures & export bottling",
-            "100% formula ownership under NDA"
+            "Custom liquid formulation in our in-house Tasting Lab",
+            "Guided CRT, trademark, and US TTB label filings",
+            "Bottle sourcing, labeling, and export-ready preparation",
+            "Full ownership of your recipe and sensory profile under NDA"
           ],
-          cta: "Evaluate Private Label",
-          profileKey: "New Brand",
+          cta: "Start My Brand →",
+          profileKey: "Founders & New Brands",
           solutionKey: "Turnkey Private Label"
         },
         {
           num: "02",
           badge: "Active Brands",
           featured: false,
-          title: "Distillery Transfer",
-          idealFor: "Existing brands seeking consistency & scale.",
+          title: "Distillery Transition",
+          idealFor: "Switch distilleries without ever running out of stock.",
           bullets: [
-            "Exact gas chromatography replication",
-            "Buffer stock with zero sales disruption",
-            "Official CRT brand transfer",
-            "Backed by 3,600 estate agave hectares"
+            "Exact liquid replication via in-house gas chromatography",
+            "Buffer inventory built before transferring your brand at the CRT",
+            "Hands-on CRT brand transfer coordination",
+            "Backed by 3,600 ha of estate-grown agave since 1992"
           ],
-          cta: "Evaluate Transfer",
-          profileKey: "Existing Brand",
-          solutionKey: "Liquid Matching & Distillery Switch"
+          cta: "Plan My Transition →",
+          profileKey: "Existing Brands",
+          solutionKey: "Distillery Transition & Liquid Matching"
         },
         {
           num: "03",
           badge: "High Volume",
           featured: false,
-          title: "Bulk & Co-Packing",
-          idealFor: "Importers, distributors & bottlers.",
+          title: "Bulk Tequila & Co-Packing",
+          idealFor: "Consistent volume to your exact profile, ready to bottle or ship.",
           bullets: [
-            "100% Agave or Mixto in 1,000L IBCs or tankers",
-            "CRT certificates & lab COA per batch",
-            "Dedicated TEN-01 tanks (20,000+ L)",
-            "Light-table optical QA inspection"
+            "100% Agave or Mixto in certified road tankers or 1,000 L IBC totes",
+            "Physicochemical COA, gas chromatography, and CRT paperwork on every shipment",
+            "Export bottling: volumetric filling, non-refillable closures, and labeling",
+            "Bottle-by-bottle light-table inspection on a high-precision line"
           ],
-          cta: "Evaluate Bulk / Co-Packing",
-          profileKey: "Bulk Tequila",
-          solutionKey: "Bulk Tequila Supply (100% Agave / Mixto)",
+          cta: "Discuss Bulk & Co-Packing →",
+          profileKey: "Bulk Tequila Buyers",
+          solutionKey: "Bulk Tequila Supply (100% Agave or Mixto)",
           secondaryLink: { to: "/bulk", label: "Explore Bulk Tequila →" }
         }
       ],
 
-      // §4 Why Casa Loy
-      whyEyebrow: "OPERATIONAL CERTAINTY",
-      whyTitle: "Why Manufacture Directly at Casa Loy?",
-      whySub: "We remove the 4 core bottlenecks of launching, transferring, or scaling a tequila brand.",
+      // §4 Why Casa Loy (6 complete reasons — native B2B sell lines)
+      whyEyebrow: "Why Casa Loy",
+      whyTitle: "Why Produce Directly With Casa Loy?",
+      whySub: "Liquid consistency, protected margins, and dependable supply—backed by estate infrastructure and direct leadership.",
       risks: [
         {
           num: "01",
-          title: "Zero regulatory blind spots",
-          desc: "Guided CRT, trademark, and US TTB filings to avoid label or customs rejections."
+          title: "No registration or label delays",
+          desc: "We guide you through CRT, trademark, and US TTB filings to prevent costly label holds and customs rejections."
         },
         {
           num: "02",
-          title: "Switch with zero stockouts",
-          desc: "In-house gas chromatography matching paired with planned buffer inventory."
+          title: "Switch producers with zero stockouts",
+          desc: "Our in-house lab maps your current liquid via gas chromatography, replicates the profile, and builds buffer stock prior to your CRT transfer."
         },
         {
           num: "03",
-          title: "Estate supply & scale",
-          desc: "3,600 hectares (10.8M agaves since 1992) and 13.5M L capacity without brokers."
+          title: "Estate agave and capacity to scale",
+          desc: "3,600 ha of estate-grown agave since 1992 (10.8M plants) and 13.5M L of capacity that protect your per-liter cost and continuity."
         },
         {
           num: "04",
-          title: "Export to 20+ markets",
-          desc: "Active NOM 1633 CRT, USDA Organic, EU Organic, and KMD Kosher certifications."
+          title: "Export-ready credentials under one roof",
+          desc: "CRT export clearance, US TTB formula guidance, and active USDA Organic, EU Organic, and Kosher KMD certifications in one distillery."
+        },
+        {
+          num: "05",
+          title: "Batch-by-batch quality control",
+          desc: "Every single lot clears analytical lab testing, sensory panel sign-off, and regulatory verification before bottling or release."
+        },
+        {
+          num: "06",
+          title: "Three-generation family distillery",
+          desc: "Real Highlands heritage, direct access to decision-makers, and long-term partnerships built to grow with your brand."
         }
       ],
 
-      // §5 7-Phase Process
-      processEyebrow: "METHODOLOGY",
-      processTitle: "From Concept to Export in 7 Clear Phases",
-      processSub: "Structured execution from first tasting to continuous reorders.",
+      // §5 Methodology (7 clear phases)
+      processEyebrow: "How We Work",
+      processTitle: "From Concept to Reorder in 7 Phases",
+      processSub: "Clear milestones and hands-on execution from your first conversation to recurring production.",
+      processCta: "Start With Step 1 →",
       processSteps: [
-        { num: "01", title: "Diagnostic & NDA", desc: "Scope alignment & confidentiality." },
-        { num: "02", title: "Technical Review", desc: "Distilling route & requirements." },
-        { num: "03", title: "Tasting Lab", desc: "Custom profiling or matching." },
-        { num: "04", title: "CRT & TTB", desc: "Regulatory & label approvals." },
-        { num: "05", title: "Distilling & QA", desc: "Production, COA & bottling." },
-        { num: "06", title: "Export", desc: "CRT clearance & dispatch." },
-        { num: "07", title: "Scale Up", desc: "Scheduled reorders & growth." }
+        {
+          num: "01",
+          title: "Diagnostic",
+          desc: "We align on target market, projected volumes, and technical specifications under NDA."
+        },
+        {
+          num: "02",
+          title: "Technical Session",
+          desc: "A 30-minute video call with our private label team to understand your goals and map the right route."
+        },
+        {
+          num: "03",
+          title: "Tasting Lab",
+          desc: "We ship custom or matched sensory samples until you approve your final profile."
+        },
+        {
+          num: "04",
+          title: "CRT & TTB Compliance",
+          desc: "Official CRT, trademark, and US TTB filings alongside full label approval support."
+        },
+        {
+          num: "05",
+          title: "Distilling & QA",
+          desc: "Scale production, lot-by-lot gas chromatography, and precision export bottling."
+        },
+        {
+          num: "06",
+          title: "Export & Clearance",
+          desc: "Logistics and customs coordination, CRT export certificates, and phytosanitary documentation."
+        },
+        {
+          num: "07",
+          title: "Post-Sale & Scale",
+          desc: "Scheduled reorders, continuous margin optimization, and permanent technical support."
+        }
       ],
 
-      // §6 Inside Casa Loy
-      insideEyebrow: "AYOTLÁN, HIGHLANDS OF JALISCO",
+      // §6 Inside Casa Loy (9 clearly numbered stations)
+      insideEyebrow: "Ayotlán, Highlands of Jalisco",
       insideTitle: "Inside Casa Loy",
-      insideSub: "9 in-house stations under one roof—from estate harvest to export bottling.",
+      insideSub:
+        "Tour our distillery in Ayotlán, Jalisco: 9 in-house stations under one roof, from estate harvest to export bottling.",
+      insideClosingNote:
+        "Formalized project? Visit our stone ovens, autoclaves, pot stills, and analytical lab in person.",
+      insideSummaryToggle: "View technical overview of all 9 stations +",
 
-      // §7 Sustainability & Certifications
-      sustEyebrow: "GLOBAL STANDARDS",
-      sustTitle: "Certifications & Sustainability",
-      sustSub: "Verified credentials engineered for seamless entry into US, EU, and global retail.",
+      // §7 Certifications & Responsible Production
+      sustEyebrow: "Global Standards",
+      sustTitle: "Export Certifications & Responsible Production",
+      sustSub:
+        "Active certifications built for the US, the European Union, and specialty channels—paired with responsible operations your brand can stand behind.",
+      certColumnEyebrow: "Export-Ready Credentials",
+      certColumnTitle: "Official Certifications",
+      certSellLine:
+        "Open global markets without regulatory friction—CRT, USDA Organic, EU Organic, and Kosher KMD in one distillery.",
+      sustColumnEyebrow: "Sustainability",
+      sustColumnTitle: "Responsible production your brand can proudly share",
 
       // §8 Team
-      teamEyebrow: "DIRECT ACCESS · ZERO BROKERS",
-      teamTitle: "The Team Backing Your Brand",
-      teamSub: "Once you complete the diagnostic, your project is routed directly by market.",
-      teamPrimaryCta: "Start Diagnostic",
-      teamCardCta: "Contact Card",
+      teamEyebrow: "Direct Access · No Brokers",
+      teamTitle: "The Team Behind Your Project",
+      teamIntro:
+        "Behind every brand is a full distillery team—account executives, project managers, master distillers, QA chemists, regulatory specialists, and export coordinators. Luis and Fernanda are your direct contacts.",
+      teamCardCta: "View Digital Card",
 
-      // §9 FAQs
-      faqEyebrow: "B2B FAQS",
-      faqTitle: "Clear Answers Before You Start",
-      tabFounders: "New Brands",
+      // §9 Dedicated Technical Call Block (New between Team & FAQs)
+      callEyebrow: "Direct Consultation · 30 Minutes",
+      callTitle: "Talk Through Your Project With Our Private Label Team",
+      callDesc:
+        "A 30-minute video call with Luis Loy Bermudez, Head of Private Labels & Bulk Tequila, or Fernanda Quintana, KAE of Private Labels, Bulk & Emerging Markets, to review your project: volumes, target market, and technical specs.",
+      callBtn: "Choose a Date & Time →",
+      callBtnHide: "Hide calendar",
+      callMicrocopy: "Confidential · NDA available for every project",
+      callExternalLink: "Open in new tab ↗",
+
+      // §10 FAQs
+      faqEyebrow: "Frequently Asked Questions",
+      faqTitle: "Straight Answers Before You Start",
+      tabFounders: "Founders",
       tabExisting: "Switching Distillery",
-      tabBulk: "Bulk & Compliance",
+      tabBulk: "Bulk Buyers",
 
-      // §10 Closing CTA & Sticky Bar
-      finalCtaEyebrow: "REAL HIGHLANDS ORIGIN · NOM 1633",
-      finalCtaTitle: "Take the First Step Directly With Our Distillery",
-      finalCtaDesc: "Complete the 3-step diagnostic for confidential guidance under NDA.",
-      finalCtaBtn1: "Start Diagnostic",
-      finalCtaBtn2: "Bulk Tequila",
-      stickyBtn: "Start Diagnostic →"
+      // §11 Closing CTA & Sticky Bar
+      finalCtaEyebrow: "Real Highlands Origin · NOM 1633",
+      finalCtaTitle: "Take the First Step Directly With the Distillery",
+      finalCtaDesc:
+        "Complete the 4-step diagnostic and our team will reach out directly to learn about your project—confidentially and under NDA.",
+      stickyBtn: "Tell Us About Your Project →"
     }
   };
 
@@ -730,418 +928,455 @@ export default function MaquilasV4({ lang = "es" }) {
   const routeSummary = getRecommendedRouteSummary();
 
   // =========================================================================
-  // 4. 9 VERIFIED DISTILLERY STATIONS (EXACT CASA LOY INFRASTRUCTURE)
+  // 4. 9 VERIFIED DISTILLERY STATIONS (NUMBERED 01–09 SO ALL 9 ARE VISIBLE)
   // =========================================================================
   const stations = [
     {
-      num: "",
+      num: "01",
       tag: isEs ? "Destilería" : "Distillery",
-      name: isEs ? "Nuestra Destilería" : "Our Distillery",
+      name: isEs ? "Nuestra destilería" : "Our Distillery",
       images: [
         {
           src: "/Casa Loy Tequilera Naves.webp",
           label: isEs ? "Destilería" : "Distillery",
-          copperTag: isEs ? "NUESTRA DESTILERÍA" : "OUR DISTILLERY",
+          copperTag: isEs ? "01 · NUESTRA DESTILERÍA" : "01 · OUR DISTILLERY",
           whiteTag: isEs ? "Ayotlán, Los Altos de Jalisco" : "Ayotlán, Highlands of Jalisco",
           desc: isEs
-            ? "Instalaciones propias en Ayotlán con estructura industrial, herencia familiar y trato directo."
-            : "Family-owned distillery in Ayotlán built with industrial reliability and direct leadership.",
+            ? "Instalaciones propias en Ayotlán con estructura industrial, herencia familiar de tres generaciones y trato directo."
+            : "Family-owned distillery in Ayotlán combining industrial reliability, three generations of heritage, and direct leadership.",
           specs: isEs ? ["Los Altos", "Ayotlán", "NOM 1633"] : ["Highlands", "Ayotlán", "NOM 1633"]
         },
         {
           src: "/Empleado Casa Loy Tequilera en campos de Ayotlán.webp",
-          label: isEs ? "Nuestra Gente" : "Our People",
-          copperTag: isEs ? "PERSONAS REALES" : "REAL PEOPLE",
+          label: isEs ? "Nuestra gente" : "Our People",
+          copperTag: isEs ? "01 · PERSONAS REALES" : "01 · REAL PEOPLE",
           whiteTag: isEs ? "Acompañamiento técnico" : "Hands-On Guidance",
           desc: isEs
-            ? "Seguimiento directo de ejecutivos, maestros tequileros, laboratorio de calidad y exportación."
-            : "Direct support from executives, master distillers, QA lab chemists, and export specialists.",
-          specs: isEs ? ["Trato Directo", "Maestros Tequileros"] : ["Zero Brokers", "Master Distillers"]
-        }
-      ]
-    },
-    {
-      num: "01",
-      tag: isEs ? "Jima" : "Harvest",
-      name: isEs ? "Campos de Agave & Jima" : "Agave Fields & Harvest",
-      images: [
-        {
-          src: "/Campo de Agave Ayotlán Casa Loy Tequilera.webp",
-          label: isEs ? "Campos" : "Estate Fields",
-          copperTag: isEs ? "01 · CAMPOS DE AGAVE" : "01 · ESTATE FIELDS",
-          whiteTag: isEs ? "3,600 Hectáreas Propias" : "3,600 Estate Hectares",
-          desc: isEs
-            ? "Más de 3,600 hectáreas propias en suelos rojos volcánicos a más de 1,600 m de altura."
-            : "Over 3,600 estate hectares grown in red volcanic soil above 1,600m elevation.",
-          specs: isEs ? ["3,600 Has.", "Suelo Volcánico", "Desde 1992"] : ["3,600 Has.", "Volcanic Soil", "Since 1992"]
-        },
-        {
-          src: "/Jima.webp",
-          label: isEs ? "Jima Baja" : "Harvest",
-          copperTag: isEs ? "01 · JIMA DE AGAVE" : "01 · HARVESTING",
-          whiteTag: isEs ? "6–7 Años de Maduración" : "6–7 Year Maturity",
-          desc: isEs
-            ? "Jima baja en agaves maduros para concentrar azúcares nobles y grados Brix óptimos."
-            : "Close-shave harvest on 6–7 year agaves isolating sweet cores and peak Brix sugars.",
-          specs: isEs ? ["Jima Baja", "Grados Brix"] : ["Close-Shave", "Peak Brix"]
+            ? "Seguimiento cercano de ejecutivos, project managers, maestros tequileros, laboratorio de calidad y coordinación de exportación."
+            : "Dedicated guidance from executives, project managers, master distillers, QA chemists, and export coordinators.",
+          specs: isEs ? ["Trato directo", "Maestros tequileros"] : ["Direct Access", "Master Distillers"]
         }
       ]
     },
     {
       num: "02",
-      tag: isEs ? "Cocimiento" : "Cooking",
-      name: isEs ? "Hornos, Autoclaves & Serpentín" : "Ovens, Autoclaves & Steam",
+      tag: isEs ? "Jima" : "Harvest",
+      name: isEs ? "Campos de agave y jima" : "Estate Agave & Harvest",
       images: [
         {
-          src: "/Cocimiento de Agave.webp",
-          label: isEs ? "Hornos de Piedra" : "Stone Ovens",
-          copperTag: isEs ? "02 · HORNOS DE MAMPOSTERÍA" : "02 · STONE OVENS",
-          whiteTag: isEs ? "PERFIL TRADICIONAL" : "TRADITIONAL PROFILE",
+          src: "/Campo de Agave Ayotlán Casa Loy Tequilera.webp",
+          label: isEs ? "Campos" : "Estate Fields",
+          copperTag: isEs ? "02 · CAMPOS DE AGAVE" : "02 · ESTATE FIELDS",
+          whiteTag: isEs ? "3,600 ha de agave propio" : "3,600 ha Estate Agave",
           desc: isEs
-            ? "Cocimiento lento al vapor para notas profundas de agave cocido, caramelo y miel."
-            : "Slow steam cooking in masonry ovens for deep cooked-agave and honey complexity.",
-          specs: isEs ? ["Mampostería", "Artesanal"] : ["Masonry Ovens", "Craft"]
+            ? "3,600 ha de cultivo propio en suelos rojos volcánicos de Los Altos de Jalisco, cultivando agave desde 1992."
+            : "3,600 ha of estate-grown Blue Weber agave in red volcanic Highland soils, cultivated continuously since 1992.",
+          specs: isEs ? ["3,600 ha", "Suelo volcánico", "Desde 1992"] : ["3,600 ha", "Volcanic Soil", "Since 1992"]
         },
         {
-          src: "/Autoclaves Acero Inoxidable Casa Loy.jpg",
-          label: isEs ? "Autoclave" : "Autoclaves",
-          copperTag: isEs ? "02 · AUTOCLAVE" : "02 · AUTOCLAVE",
-          whiteTag: isEs ? "PERFIL CONSISTENTE" : "CONSISTENT PROFILE",
+          src: "/Jima.webp",
+          label: isEs ? "Jima baja" : "Close-Shave Harvest",
+          copperTag: isEs ? "02 · JIMA DE AGAVE" : "02 · HARVESTING",
+          whiteTag: isEs ? "6–7 años de maduración" : "6–7 Year Maturity",
           desc: isEs
-            ? "Cocción controlada de alta eficiencia para perfiles limpios y repetibles."
-            : "Precision steam cooking for clean, smooth, repeatable commercial profiles.",
-          specs: isEs ? ["Repetibilidad", "Escalable"] : ["Repeatable", "Scalable"]
-        },
-        {
-          src: "/Cocedores Serpentin Vapor Tequila Casa Loy.jpg",
-          label: isEs ? "Serpentín" : "Steam-Coil",
-          copperTag: isEs ? "02 · SERPENTÍN DE VAPOR" : "02 · STEAM-COIL",
-          whiteTag: isEs ? "ESCALA COMERCIAL" : "COMMERCIAL SCALE",
-          desc: isEs
-            ? "Cocimiento controlado de jugo crudo con alta eficiencia para gran volumen."
-            : "Controlled raw-juice cooking built for commercial consistency at scale.",
-          specs: isEs ? ["Alto Volumen", "Consistencia"] : ["High Volume", "Consistent"]
+            ? "Jima baja en agaves maduros para concentrar azúcares nobles y grados Brix óptimos."
+            : "Close-shave harvesting on mature 6–7 year agaves to isolate sweet cores and peak natural Brix sugars.",
+          specs: isEs ? ["Jima baja", "Grados Brix"] : ["Close-Shave", "Peak Brix"]
         }
       ]
     },
     {
       num: "03",
-      tag: isEs ? "Molienda" : "Milling",
-      name: isEs ? "Tahona, Molino & Crudo" : "Tahona, Screw Mill & Raw",
+      tag: isEs ? "Cocimiento" : "Cooking",
+      name: isEs ? "Hornos, autoclaves y serpentín" : "Ovens, Autoclaves & Steam",
       images: [
         {
-          src: "/Tahona Agave Molienda.webp",
-          label: isEs ? "Tahona" : "Tahona",
-          copperTag: isEs ? "03 · TAHONA VOLCÁNICA" : "03 · VOLCANIC TAHONA",
-          whiteTag: isEs ? "MOLIENDA ANCESTRAL" : "ANCESTRAL MILLING",
+          src: "/Cocimiento de Agave.webp",
+          label: isEs ? "Hornos de piedra" : "Stone Ovens",
+          copperTag: isEs ? "03 · HORNOS DE MAMPOSTERÍA" : "03 · STONE OVENS",
+          whiteTag: isEs ? "Perfil tradicional" : "Traditional Profile",
           desc: isEs
-            ? "Molienda en piedra volcánica para perfiles artesanales y de autor."
-            : "Volcanic stone wheel crushing for ultra-premium, character-driven expressions.",
-          specs: isEs ? ["Piedra Volcánica", "Ultra-Premium"] : ["Volcanic Stone", "Ultra-Premium"]
+            ? "Cocimiento lento al vapor en hornos de mampostería para notas profundas de agave cocido, caramelo y miel."
+            : "Slow steam roasting in masonry stone ovens for rich cooked-agave, caramel, and honey depth.",
+          specs: isEs ? ["Mampostería", "Artesanal"] : ["Masonry Ovens", "Craft"]
         },
         {
-          src: "/Molino Rosh Molienda Agave Casa Loy.jpg",
-          label: isEs ? "Molino Tornillo" : "Screw Mill",
-          copperTag: isEs ? "03 · MOLINO DE TORNILLO" : "03 · SCREW MILL",
-          whiteTag: isEs ? "EXTRACCIÓN NOBLE" : "GENTLE EXTRACTION",
+          src: "/Autoclaves Acero Inoxidable Casa Loy.jpg",
+          label: isEs ? "Autoclave" : "Autoclaves",
+          copperTag: isEs ? "03 · AUTOCLAVE" : "03 · AUTOCLAVE",
+          whiteTag: isEs ? "Perfil consistente" : "Consistent Profile",
           desc: isEs
-            ? "Prensado continuo de inspiración vinícola para jugos limpios y equilibrados."
-            : "Continuous pressing delivering clean, balanced extraction without bitterness.",
-          specs: isEs ? ["Prensado Noble", "Equilibrio"] : ["Gentle Press", "Balanced"]
+            ? "Cocción controlada de alta eficiencia para perfiles limpios, suaves y repetibles."
+            : "Precision stainless-steel cooking for clean, smooth, highly repeatable commercial profiles.",
+          specs: isEs ? ["Repetibilidad", "Escalable"] : ["Repeatable", "Scalable"]
         },
         {
-          src: "/Molino Desgarrador Agave.jpg",
-          label: isEs ? "Crudo" : "Raw",
-          copperTag: isEs ? "03 · EXTRACCIÓN EN CRUDO" : "03 · RAW EXTRACTION",
-          whiteTag: isEs ? "VOLUMEN ESCALABLE" : "SCALABLE VOLUME",
+          src: "/Cocedores Serpentin Vapor Tequila Casa Loy.jpg",
+          label: isEs ? "Serpentín" : "Steam-Coil",
+          copperTag: isEs ? "03 · SERPENTÍN DE VAPOR" : "03 · STEAM-COIL",
+          whiteTag: isEs ? "Escala comercial" : "Commercial Scale",
           desc: isEs
-            ? "Ruta eficiente para marcas comerciales y granel que requieren uniformidad total."
-            : "High-efficiency extraction tailored for commercial scale and bulk uniformity.",
-          specs: isEs ? ["Gran Escala", "Uniformidad"] : ["High Scale", "Uniformity"]
+            ? "Cocimiento controlado de jugo crudo con alta eficiencia para gran volumen y perfiles uniformes."
+            : "Controlled raw-juice steam cooking engineered for commercial consistency at scale.",
+          specs: isEs ? ["Alto volumen", "Consistencia"] : ["High Volume", "Consistent"]
         }
       ]
     },
     {
       num: "04",
-      tag: isEs ? "Fermentación" : "Fermentation",
-      name: isEs ? "Fermentación Abierta & Cerrada" : "Open & Closed Tanks",
+      tag: isEs ? "Molienda" : "Milling",
+      name: isEs ? "Tahona, molino y extracción en crudo" : "Tahona, Screw Mill & Raw",
       images: [
         {
-          src: "/Fermentación.webp",
-          label: isEs ? "Abierta" : "Open-Air",
-          copperTag: isEs ? "04 · FERMENTACIÓN ABIERTA" : "04 · OPEN FERMENTATION",
-          whiteTag: isEs ? "PERFIL EXPRESIVO" : "EXPRESSIVE AROMATICS",
+          src: "/Tahona Agave Molienda.webp",
+          label: isEs ? "Tahona" : "Tahona",
+          copperTag: isEs ? "04 · TAHONA VOLCÁNICA" : "04 · VOLCANIC TAHONA",
+          whiteTag: isEs ? "Molienda ancestral" : "Ancestral Milling",
           desc: isEs
-            ? "Tanques abiertos de acero inoxidable que potencian complejidad aromática natural."
-            : "Open stainless tanks elevating natural aromatic complexity and terroir.",
-          specs: isEs ? ["Tanques Abiertos", "Terroir"] : ["Open Tanks", "Terroir"]
+            ? "Molienda en piedra volcánica para perfiles artesanales, expresivos y de autor."
+            : "Volcanic stone wheel crushing for expressive, craft-forward and signature agave profiles.",
+          specs: isEs ? ["Piedra volcánica", "Craft"] : ["Volcanic Stone", "Craft"]
         },
         {
-          src: "/Tanques Fermentacion Cerrada Acero Casa Loy.jpg",
-          label: isEs ? "Cerrada" : "Closed",
-          copperTag: isEs ? "04 · FERMENTACIÓN CERRADA" : "04 · CLOSED FERMENTATION",
-          whiteTag: isEs ? "CONTROL TÉRMICO" : "THERMAL CONTROL",
+          src: "/Molino Rosh Molienda Agave Casa Loy.jpg",
+          label: isEs ? "Molino de tornillo" : "Screw Mill",
+          copperTag: isEs ? "04 · MOLINO DE TORNILLO" : "04 · SCREW MILL",
+          whiteTag: isEs ? "Extracción noble" : "Gentle Extraction",
           desc: isEs
-            ? "Batería cerrada para perfiles limpios, estables y reproducibles lote tras lote."
-            : "Temperature-controlled tanks ensuring crisp, reproducible profiles every batch.",
-          specs: isEs ? ["Estabilidad", "Lote a Lote"] : ["Stability", "Batch-to-Batch"]
+            ? "Prensado continuo de inspiración vinícola para jugos limpios y equilibrados."
+            : "Continuous gentle pressing delivering clean, balanced agave extraction without bitterness.",
+          specs: isEs ? ["Prensado noble", "Equilibrio"] : ["Gentle Press", "Balanced"]
+        },
+        {
+          src: "/Molino Desgarrador Agave.jpg",
+          label: isEs ? "Extracción en crudo" : "Raw Extraction",
+          copperTag: isEs ? "04 · EXTRACCIÓN EN CRUDO" : "04 · RAW EXTRACTION",
+          whiteTag: isEs ? "Volumen escalable" : "Scalable Volume",
+          desc: isEs
+            ? "Ruta eficiente para marcas comerciales y programas a granel que exigen uniformidad lote a lote."
+            : "High-efficiency extraction built for commercial brands and bulk programs requiring tight uniformity.",
+          specs: isEs ? ["Gran escala", "Uniformidad"] : ["High Scale", "Uniformity"]
         }
       ]
     },
     {
       num: "05",
-      tag: isEs ? "Destilación" : "Distillation",
-      name: isEs ? "Cobre, Platillos & Columnas" : "Copper, Plates & Columns",
+      tag: isEs ? "Fermentación" : "Fermentation",
+      name: isEs ? "Fermentación abierta y cerrada" : "Open & Closed Fermentation",
       images: [
         {
-          src: "/Destilación.webp",
-          label: isEs ? "Cobre" : "Copper Pots",
-          copperTag: isEs ? "05 · ALAMBIQUES DE COBRE" : "05 · COPPER POT STILLS",
-          whiteTag: isEs ? "CARÁCTER DE AUTOR" : "SIGNATURE CHARACTER",
+          src: "/Fermentación.webp",
+          label: isEs ? "Abierta" : "Open-Air",
+          copperTag: isEs ? "05 · FERMENTACIÓN ABIERTA" : "05 · OPEN FERMENTATION",
+          whiteTag: isEs ? "Perfil expresivo" : "Expressive Aromatics",
           desc: isEs
-            ? "Doble destilación en cobre puro para mayor textura y elegancia tradicional."
-            : "Double distillation in pure copper stills for rich mouthfeel and depth.",
-          specs: isEs ? ["100% Cobre", "Craft"] : ["Pure Copper", "Craft"]
+            ? "Tanques abiertos de acero inoxidable que potencian la complejidad aromática natural del terroir."
+            : "Open stainless tanks amplifying natural Highlands terroir and aromatic complexity.",
+          specs: isEs ? ["Tanques abiertos", "Terroir"] : ["Open Tanks", "Terroir"]
         },
         {
-          src: "/Alambiques Acero Inoxidable Platillos Cobre Casa Loy.jpg",
-          label: isEs ? "Acero y Cobre" : "Stainless + Copper",
-          copperTag: isEs ? "05 · ACERO Y PLATILLOS DE COBRE" : "05 · STAINLESS + COPPER",
-          whiteTag: isEs ? "PERFIL BALANCEADO" : "BALANCED PROFILE",
+          src: "/Tanques Fermentacion Cerrada Acero Casa Loy.jpg",
+          label: isEs ? "Cerrada" : "Closed",
+          copperTag: isEs ? "05 · FERMENTACIÓN CERRADA" : "05 · CLOSED FERMENTATION",
+          whiteTag: isEs ? "Control térmico" : "Thermal Control",
           desc: isEs
-            ? "Precisión del acero con interacción de cobre para expresiones suaves."
-            : "Precision stainless stills with copper plates for smooth, refined spirits.",
-          specs: isEs ? ["Suavidad", "Balance"] : ["Smooth", "Balanced"]
-        },
-        {
-          src: "/Columnas Destilacion Tequila Casa Loy.jpg",
-          label: isEs ? "Columnas" : "Columns",
-          copperTag: isEs ? "05 · COLUMNAS CONTINUAS" : "05 · CONTINUOUS COLUMNS",
-          whiteTag: isEs ? "PRODUCCIÓN ESCALABLE" : "SCALABLE OUTPUT",
-          desc: isEs
-            ? "Destilación continua de alta pureza diseñada para crecimiento y exportación."
-            : "High-purity continuous distillation engineered for global export scale.",
-          specs: isEs ? ["Alta Pureza", "Exportación"] : ["High Purity", "Export Ready"]
+            ? "Batería cerrada con control térmico para perfiles limpios, estables y reproducibles en cada lote."
+            : "Temperature-controlled closed tanks ensuring crisp, repeatable liquid character lot after lot.",
+          specs: isEs ? ["Estabilidad", "Lote a lote"] : ["Stability", "Batch-to-Batch"]
         }
       ]
     },
     {
       num: "06",
-      tag: isEs ? "Cava" : "Aging",
-      name: isEs ? "Cava Subterránea de Barricas" : "Underground Barrel Cellar",
+      tag: isEs ? "Destilación" : "Distillation",
+      name: isEs ? "Cobre, platillos y columnas" : "Copper, Plates & Columns",
       images: [
         {
-          src: "/Pasillo Cava de Añejamiento.webp",
-          label: isEs ? "Cava" : "Cellar",
-          copperTag: isEs ? "06 · CAVA SUBTERRÁNEA" : "06 · UNDERGROUND CELLAR",
-          whiteTag: isEs ? "1.2M LITROS" : "1.2M LITERS",
+          src: "/Destilación.webp",
+          label: isEs ? "Alambiques de cobre" : "Copper Pots",
+          copperTag: isEs ? "06 · ALAMBIQUES DE COBRE" : "06 · COPPER POT STILLS",
+          whiteTag: isEs ? "Carácter de autor" : "Signature Character",
           desc: isEs
-            ? "Bóveda subterránea de microclima estable para maduración pausada y uniforme."
-            : "Thermally stable vaulted cellar supporting slow, uniform wood maturation.",
-          specs: isEs ? ["1.2M Litros", "Microclima Estable"] : ["1.2M Liters", "Steady Microclimate"]
+            ? "Doble destilación en cobre puro para mayor textura, cuerpo y elegancia tradicional."
+            : "Double distillation in pure copper pot stills for rich mouthfeel and traditional elegance.",
+          specs: isEs ? ["100% cobre", "Craft"] : ["Pure Copper", "Craft"]
         },
         {
-          src: "/Cava de Añejamiento.webp",
-          label: isEs ? "Barricas" : "Barrels",
-          copperTag: isEs ? "06 · PROGRAMA DE BARRICAS" : "06 · BARREL PROGRAM",
-          whiteTag: isEs ? "AMERICANO · BOURBON · FRANCÉS" : "AMERICAN · BOURBON · FRENCH",
+          src: "/Alambiques Acero Inoxidable Platillos Cobre Casa Loy.jpg",
+          label: isEs ? "Acero y cobre" : "Stainless + Copper",
+          copperTag: isEs ? "06 · ACERO Y PLATILLOS DE COBRE" : "06 · STAINLESS + COPPER",
+          whiteTag: isEs ? "Perfil balanceado" : "Balanced Profile",
           desc: isEs
-            ? "Reposado, Añejo, Extra Añejo y Cristalino en barricas seleccionadas."
-            : "Reposado through Extra Añejo in Virgin American, Bourbon, and French oak.",
-          specs: isEs ? ["Roble Americano", "Bourbon", "Francés"] : ["American", "Bourbon", "French Oak"]
+            ? "Precisión del acero inoxidable con interacción de cobre para expresiones suaves y equilibradas."
+            : "Stainless precision paired with copper plates for clean, smooth, balanced spirits.",
+          specs: isEs ? ["Suavidad", "Balance"] : ["Smooth", "Balanced"]
+        },
+        {
+          src: "/Columnas Destilacion Tequila Casa Loy.jpg",
+          label: isEs ? "Columnas" : "Columns",
+          copperTag: isEs ? "06 · COLUMNAS CONTINUAS" : "06 · CONTINUOUS COLUMNS",
+          whiteTag: isEs ? "Producción escalable" : "Scalable Output",
+          desc: isEs
+            ? "Destilación continua de alta pureza diseñada para crecimiento comercial y exportación."
+            : "High-purity continuous distillation engineered for commercial growth and global export.",
+          specs: isEs ? ["Alta pureza", "Exportación"] : ["High Purity", "Export Ready"]
         }
       ]
     },
     {
       num: "07",
-      tag: isEs ? "Laboratorio" : "Lab",
-      name: isEs ? "Laboratorio & Tasting Lab" : "QA & Tasting Lab",
+      tag: isEs ? "Maduración" : "Aging",
+      name: isEs ? "Cava subterránea de barricas" : "Underground Barrel Cellar",
       images: [
         {
-          src: "/Laboratorio Maquilas.webp",
-          label: isEs ? "Cromatografía" : "Analytical Lab",
-          copperTag: isEs ? "07 · LABORATORIO DE CALIDAD" : "07 · ANALYTICAL LAB",
-          whiteTag: isEs ? "CROMATOGRAFÍA LOTE A LOTE" : "BATCH CHROMATOGRAPHY",
+          src: "/Pasillo Cava de Añejamiento.webp",
+          label: isEs ? "Cava subterránea" : "Cellar",
+          copperTag: isEs ? "07 · CAVA SUBTERRÁNEA" : "07 · UNDERGROUND CELLAR",
+          whiteTag: isEs ? "Microclima estable" : "Stable Microclimate",
           desc: isEs
-            ? "Cromatografía de gases y análisis fisicoquímicos en sitio bajo NOM-006."
-            : "In-house gas chromatography and lab COAs verifying every export batch.",
-          specs: isEs ? ["Cromatografía", "COA Oficial"] : ["Gas Chromatography", "Official COA"]
+            ? "Bóveda subterránea de temperatura y humedad estables para maduración pausada y uniforme."
+            : "Vaulted underground cellar maintaining steady temperature and humidity for slow, uniform aging.",
+          specs: isEs ? ["Cava subterránea", "Maduración controlada"] : ["Underground Cellar", "Controlled Aging"]
         },
         {
-          src: "/Recorrido Diamante Cava Cata.webp",
-          label: isEs ? "Tasting Lab" : "Tasting Lab",
-          copperTag: isEs ? "07 · TASTING LAB EN CAVA" : "07 · TASTING LAB",
-          whiteTag: isEs ? "PERFILADO SENSORIAL" : "SENSORY PROFILING",
+          src: "/Cava de Añejamiento.webp",
+          label: isEs ? "Barricas" : "Barrels",
+          copperTag: isEs ? "07 · PROGRAMA DE BARRICAS" : "07 · BARREL PROGRAM",
+          whiteTag: isEs ? "Americano · Bourbon · Francés" : "American · Bourbon · French",
           desc: isEs
-            ? "Catas guiadas junto a nuestros maestros tequileros para calibrar tu perfil."
-            : "Guided cellar tastings with our master distillers to lock your signature flavor.",
-          specs: isEs ? ["Panel Sensorial", "Muestras"] : ["Sensory Panel", "Formula Lock"]
+            ? "Reposado, Añejo, Extra Añejo y Cristalino en barricas seleccionadas de roble americano, bourbon y francés."
+            : "Reposado, Añejo, Extra Añejo, and Cristalino aged in select American, ex-Bourbon, and French oak.",
+          specs: isEs ? ["Roble americano", "Bourbon", "Francés"] : ["American", "Bourbon", "French Oak"]
         }
       ]
     },
     {
       num: "08",
-      tag: isEs ? "Envasado" : "Bottling",
-      name: isEs ? "Envasado & Inspección" : "Packaging & QA",
+      tag: isEs ? "Control y cata" : "Lab & Tasting",
+      name: isEs ? "Laboratorio y Tasting Lab" : "Analytical & Tasting Lab",
+      images: [
+        {
+          src: "/Laboratorio Maquilas.webp",
+          label: isEs ? "Cromatografía" : "Analytical Lab",
+          copperTag: isEs ? "08 · LABORATORIO DE CALIDAD" : "08 · ANALYTICAL LAB",
+          whiteTag: isEs ? "Cromatografía lote por lote" : "Batch Gas Chromatography",
+          desc: isEs
+            ? "Cromatografía de gases y análisis fisicoquímicos in-house bajo la NOM-006-SCFI antes de liberar cada lote."
+            : "In-house gas chromatography and physicochemical COAs under NOM-006-SCFI prior to every release.",
+          specs: isEs ? ["Cromatografía", "COA oficial"] : ["Gas Chromatography", "Official COA"]
+        },
+        {
+          src: "/Recorrido Diamante Cava Cata.webp",
+          label: isEs ? "Tasting Lab" : "Tasting Lab",
+          copperTag: isEs ? "08 · TASTING LAB" : "08 · TASTING LAB",
+          whiteTag: isEs ? "Validación sensorial" : "Sensory Validation",
+          desc: isEs
+            ? "Catas guiadas con nuestros maestros tequileros y envío de muestras hasta que apruebes tu perfil."
+            : "Guided tastings with our master distillers and iterative sample rounds until you lock your signature flavor.",
+          specs: isEs ? ["Panel sensorial", "Muestras"] : ["Sensory Panel", "Formula Lock"]
+        }
+      ]
+    },
+    {
+      num: "09",
+      tag: isEs ? "Envasado y calidad" : "Bottling & QA",
+      name: isEs ? "Envasado de exportación y calidad" : "Export Bottling & QA",
       images: [
         {
           src: "/Linea Embotellado Tanque Envasado Casa Loy.jpg",
-          label: isEs ? "Envasado" : "Bottling Line",
-          copperTag: isEs ? "08 · LÍNEA DE ENVASADO" : "08 · AUTOMATED BOTTLING",
-          whiteTag: isEs ? "TANQUES TEN-01 (20,000+ L)" : "TEN-01 TANKS (20,000+ L)",
+          label: isEs ? "Línea de envasado" : "Bottling Line",
+          copperTag: isEs ? "09 · ENVASADO DE EXPORTACIÓN" : "09 · EXPORT BOTTLING",
+          whiteTag: isEs ? "Llenado volumétrico de precisión" : "Precision Volumetric Filling",
           desc: isEs
-            ? "Tanques dedicados y línea automatizada con llenado volumétrico de precisión."
-            : "Dedicated holding tanks and precision volumetric bottling with hermetic corking.",
-          specs: isEs ? ["TEN-01", "Co-Packing"] : ["TEN-01", "Co-Packing"]
+            ? "Envasado de exportación en línea de alta precisión: llenado volumétrico, tapón irrellenable y etiquetado."
+            : "High-precision export bottling line featuring volumetric filling, non-refillable closures, and labeling.",
+          specs: isEs ? ["Llenado volumétrico", "Tapón irrellenable", "Etiquetado"] : ["Volumetric Fill", "Non-Refillable", "Export Labeling"]
         },
         {
           src: "/Embotellado 2.webp",
-          label: isEs ? "Mesa Lumínica" : "Optical QA",
-          copperTag: isEs ? "08 · INSPECCIÓN ÓPTICA" : "08 · OPTICAL QA",
-          whiteTag: isEs ? "BOTELLA A BOTELLA" : "BOTTLE-BY-BOTTLE",
+          label: isEs ? "Inspección lumínica" : "Light-Table QA",
+          copperTag: isEs ? "09 · INSPECCIÓN LUMÍNICA" : "09 · OPTICAL QA",
+          whiteTag: isEs ? "Botella a botella" : "Bottle-by-Bottle",
           desc: isEs
-            ? "Revisión individual en mesa lumínica, marbete fiscal y empaque de exportación."
-            : "Individual light-table inspection, tax strip alignment, and export casing.",
-          specs: isEs ? ["Mesa Lumínica", "Exportación"] : ["Light Table", "Export Ready"]
+            ? "Inspección lumínica individual, colocación de marbete y verificación regulatoria previa al despacho."
+            : "Individual light-table optical inspection, tax-strip verification, and final export release QA.",
+          specs: isEs ? ["Mesa lumínica", "Exportación"] : ["Light Table", "Export Ready"]
         }
       ]
     }
   ];
 
   // =========================================================================
-  // 5. CONCISE B2B FAQS (100% VERIFIED · ALL RENDERED IN DOM FOR SEO & GEO)
+  // 5. VERIFIED B2B FAQS (ALL RENDERED IN DOM FOR SEO & GEO)
   // =========================================================================
   const faqData = {
     founders: [
       {
-        q: isEs ? "¿Cómo comienzo mi propia marca de tequila desde cero?" : "How do I start my own private label tequila brand from scratch?",
+        q: isEs
+          ? "¿Cómo empiezo mi marca de tequila desde cero?"
+          : "How do I start my own tequila brand from scratch?",
         a: isEs
-          ? "Iniciamos definiendo tu perfil de sabor, alcance comercial y mercado destino. Casa Loy te acompaña en la formulación en nuestro Tasting Lab, trámites ante CRT, IMPI y TTB (EE.UU.), proveeduría de botella, etiquetado, envasado y exportación."
-          : "We start by defining your target sensory profile, scope, and destination market. Casa Loy guides you through Tasting Lab formulation, CRT, trademark & US TTB filings, bottle sourcing, labeling, bottling, and export."
+          ? "Definimos contigo el perfil de sabor, el alcance y el mercado meta. Después te guiamos paso a paso: formulación en nuestro Tasting Lab, trámites ante el CRT, el IMPI y el TTB, botella, etiqueta y preparación para exportar."
+          : "We start by aligning on your target flavor profile, scope, and destination market. From there, we walk you through every step: Tasting Lab formulation, CRT, trademark, and US TTB filings, glass and packaging, labeling, and export prep."
       },
       {
-        q: isEs ? "¿Quién es dueño legal de la fórmula y firman NDA?" : "Who owns the legal formula, and do you sign an NDA?",
+        q: isEs
+          ? "¿De quién es la fórmula de mi tequila?"
+          : "Who legally owns my tequila formula?",
         a: isEs
-          ? "Tú y tu empresa son dueños al 100% de la marca, receta y perfil sensorial. Firmamos convenio de confidencialidad (NDA) y acuerdos de exclusividad desde el primer día."
-          : "You own 100% of your brand, recipe, and custom sensory profile. We sign strict Non-Disclosure Agreements (NDAs) and IP exclusivity contracts from day one."
+          ? "Tuya y de tu empresa. Tu marca es dueña de su perfil sensorial y su receta; firmamos NDA y acuerdos de propiedad intelectual desde el primer día."
+          : "You and your company do. Your brand retains full ownership of its recipe and sensory profile—we execute an NDA and IP protection agreement from day one."
       },
       {
-        q: isEs ? "¿Qué respaldo otorga la NOM 1633 ante el CRT?" : "What guarantee does NOM 1633 provide?",
+        q: isEs
+          ? "¿Puedo visitar la destilería?"
+          : "Can I visit the distillery in Jalisco?",
         a: isEs
-          ? "La NOM 1633 es nuestro registro autorizado ante el Consejo Regulador del Tequila (CRT) en Ayotlán, Jalisco. Garantiza autenticidad de origen, apego a la NOM-006-SCFI y certificados oficiales de exportación a más de 20 países."
-          : "NOM 1633 is our authorized registration with Mexico's CRT in Ayotlán, Jalisco—certifying origin authenticity, NOM-006 compliance, and official export clearance to 20+ markets."
-      },
-      {
-        q: isEs ? "¿Puedo visitar la destilería en Jalisco?" : "Can I visit the distillery in Jalisco?",
-        a: isEs
-          ? "Sí. Recibimos visitas técnicas y auditorías de proyectos formalizados en Ayotlán, Jalisco, para recorrer campos, hornos, alambiques, cava y laboratorio en persona."
-          : "Yes. We welcome technical inspections and project meetings at our Ayotlán distillery to tour our agave fields, ovens, stills, cellar, and QA lab in person."
+          ? "Sí. Los proyectos formalizados pueden hacer visitas técnicas y auditorías para conocer hornos, autoclaves, alambiques y laboratorio."
+          : "Yes. Formalized projects are welcome for technical visits and audits to inspect our stone ovens, autoclaves, pot stills, and analytical lab in person."
       }
     ],
     existing: [
       {
-        q: isEs ? "¿Cómo igualan mi sabor y evitan quiebres al cambiar de destilería?" : "How do you match my flavor and avoid stockouts when switching?",
+        q: isEs
+          ? "¿Cómo evitan que me quede sin inventario si cambio de maquila?"
+          : "How do you prevent stockouts when I switch distilleries?",
         a: isEs
-          ? "Analizamos químicamente tu destilado actual con cromatografía de gases en laboratorio propio para replicar su perfil exacto y planeamos lotes de seguridad antes de la transferencia ante el CRT."
-          : "Our in-house lab maps your current distillate via gas chromatography to replicate its exact profile and plans buffer inventory prior to your official CRT transfer."
+          ? "Armamos un cronograma de transición: analizamos tu destilado actual con cromatografía de gases para replicar su sabor y producimos lotes de seguridad antes de transferir la marca ante el CRT."
+          : "We build a structured transition timeline: our lab analyzes your existing spirit via gas chromatography to replicate its exact profile, and we produce buffer inventory before executing your CRT brand transfer."
       },
       {
-        q: isEs ? "¿Cómo aseguran el abasto de agave al escalar?" : "How do you secure agave supply as we scale?",
+        q: isEs
+          ? "¿Pueden crear un perfil de autor exclusivo?"
+          : "Can you develop an exclusive signature profile for my brand?",
         a: isEs
-          ? "Cultivamos más de 3,600 hectáreas propias (10.8M plantas) desde 1992 en Los Altos de Jalisco y contamos con 13.5M L de capacidad anual, protegiendo tu continuidad sin intermediarios."
-          : "We cultivate 3,600+ estate hectares (10.8M plants) since 1992 in the Highlands of Jalisco with 13.5M L annual capacity—insulating your supply chain from brokers."
+          ? "Sí. Tu perfil queda protegido por contrato: no se replica ni se comparte con ninguna otra marca."
+          : "Yes. Your custom profile is contractually protected—it is never replicated or shared with any other brand."
+      },
+      {
+        q: isEs
+          ? "¿Cómo aseguran el abasto de agave al escalar?"
+          : "How do you protect agave supply as my brand scales?",
+        a: isEs
+          ? "Cultivamos 3,600 ha de agave propio desde 1992 en Los Altos de Jalisco y contamos con 13.5 M L de capacidad, protegiendo tu costo por litro y la continuidad de tu producción."
+          : "We farm 3,600 ha of estate-grown agave in the Highlands of Jalisco—cultivated since 1992—alongside 13.5M L of production capacity to protect your per-liter cost and long-term continuity."
       }
     ],
     bulk: [
       {
-        q: isEs ? "¿En qué presentaciones entregan tequila a granel?" : "How do you ship bulk tequila?",
+        q: isEs
+          ? "¿El granel incluye certificados de análisis por lote?"
+          : "Does bulk tequila include batch Certificates of Analysis?",
         a: isEs
-          ? "Despachamos Tequila 100% Agave y Mixto en contenedores IBC Totes de 1,000L y autotanques certificados, acompañados de cromatografía de gases y certificados CRT NOM 1633 por lote."
-          : "We supply 100% Agave and Mixto bulk tequila in 1,000L IBC totes or certified road tankers, accompanied by lot gas chromatography and NOM 1633 CRT certificates."
+          ? "Sí. Cada despacho de 100% agave o mixto, en autotanque o IBC de 1,000 L, sale con reporte fisicoquímico y cromatografía de gases."
+          : "Yes. Every 100% Agave or Mixto shipment—whether in certified road tankers or 1,000 L IBC totes—leaves with a physicochemical COA and gas chromatography report."
       },
       {
-        q: isEs ? "¿Qué certificaciones tienen vigentes para exportación?" : "What export certifications do you hold?",
+        q: isEs
+          ? "¿Qué respaldo da la NOM 1633?"
+          : "What backing does NOM 1633 provide?",
         a: isEs
-          ? "Contamos con NOM 1633 CRT, USDA Organic, Certificación Orgánica de la Unión Europea (27 países UE y Suiza) y KMD Kosher, además de soporte TTB y fitosanitario para más de 20 países."
-          : "We maintain NOM 1633 CRT, USDA Organic, EU Organic (27 EU nations & Switzerland), and KMD Kosher certifications, plus US TTB and phytosanitary export support."
+          ? "Es nuestro registro autorizado ante el CRT: garantiza autenticidad de origen y apego a la NOM-006-SCFI, y nos permite certificar para exportar a EE.UU., Europa y Asia."
+          : "NOM 1633 is our official authorization with Mexico's Tequila Regulatory Council (CRT). It guarantees authentic origin, NOM-006-SCFI compliance, and full export certification for the US, Europe, and Asia."
+      },
+      {
+        q: isEs
+          ? "¿Qué certificaciones tienen vigentes para exportar?"
+          : "Which active certifications do you hold for export?",
+        a: isEs
+          ? "Contamos con NOM 1633 del CRT, USDA Organic para el mercado de EE.UU., Orgánico Unión Europea (27 países de la UE y Suiza) y Kosher KMD."
+          : "We hold NOM 1633 CRT authorization, USDA Organic for the US market, EU Organic equivalence (all 27 EU nations and Switzerland), and Kosher KMD certification."
       }
     ]
   };
 
   return (
-    <div className="bg-[#fcf9f3] text-[#1c1c18] pb-16 md:pb-0">
+    <div className="bg-[#fcf9f3] text-[#1c1c18] pb-20 md:pb-0">
       {/* =====================================================================
-          §1. CINEMATIC EDITORIAL HERO + UNIFIED DIAGNOSTIC (CASA LOY DNA)
+          §1. CINEMATIC EDITORIAL HERO + 4-STEP DIAGNOSTIC (CASA LOY SITE DNA)
           ===================================================================== */}
-      <section className="relative min-h-[92vh] w-full bg-zinc-950 overflow-hidden flex items-center pt-24 sm:pt-28 pb-14">
-        {/* Clean Bright-Enough Distillery Photography matching Home & MaquilasV3 */}
+      <section className="relative min-h-[92vh] w-full bg-zinc-950 overflow-hidden flex items-center pt-28 sm:pt-32 pb-16 lg:pb-20">
         <div className="absolute inset-0 z-0">
           <img
             src="/Naves Industriales Casa Loy Tequilera.webp"
-            alt={isEs ? "Destilería Casa Loy Tequilera NOM 1633 en Ayotlán, Jalisco" : "Casa Loy NOM 1633 Tequila Distillery in Ayotlán, Jalisco"}
+            alt={
+              isEs
+                ? "Destilería Casa Loy Tequilera NOM 1633 en Ayotlán, Jalisco"
+                : "Casa Loy NOM 1633 Tequila Distillery in Ayotlán, Jalisco"
+            }
             className="w-full h-full object-cover brightness-[0.68]"
             fetchPriority="high"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/20 to-black/60 pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/72 via-black/42 to-black/35 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/25 to-black/65 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-black/78 via-black/48 to-black/35 pointer-events-none" />
         </div>
 
         <div className="relative z-10 max-w-[1280px] mx-auto px-6 sm:px-10 lg:px-12 w-full">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-            {/* LEFT COLUMN: BREATHING EDITORIAL COPY */}
-            <div className="lg:col-span-6 text-left space-y-4 sm:space-y-5 animate-slide-left-right">
-              <span className="font-navigation text-[10px] sm:text-[11px] uppercase tracking-[0.32em] text-[#FDA377] font-semibold block">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-12 items-center">
+            {/* LEFT COLUMN: EDITORIAL HERO COPY MATCHING CASA LOY SITE */}
+            <div className="lg:col-span-6 text-left space-y-5 sm:space-y-6 animate-slide-left-right">
+              <span className="font-navigation text-[11px] sm:text-xs uppercase tracking-[0.3em] text-[#FDA377] font-semibold block">
                 {t.heroEyebrow}
               </span>
 
-              <h1 className="font-serif leading-[1.06] tracking-tight text-white [text-shadow:_0_2px_14px_rgba(0,0,0,0.75)]">
-                <span className="block font-medium text-[clamp(34px,4.4vw,58px)]">{t.heroH1Line1}</span>
-                <span className="block font-medium text-[clamp(34px,4.4vw,58px)]">{t.heroH1Line2}</span>
+              <h1 className="font-serif text-[clamp(40px,4.8vw,64px)] leading-[1.06] tracking-tight font-normal text-white [text-shadow:_0_2px_16px_rgba(0,0,0,0.7)]">
+                {t.heroH1}
               </h1>
 
-              <p className="font-serif italic text-xl sm:text-2xl text-[#FDA377] [text-shadow:_0_2px_12px_rgba(0,0,0,0.75)]">
-                {t.heroItalic}
-              </p>
-
-              <p className="font-body-md text-white/90 text-sm sm:text-[15px] leading-relaxed max-w-lg [text-shadow:_0_1px_10px_rgba(0,0,0,0.75)]">
+              <p className="font-body-lg text-white/95 text-base sm:text-lg leading-[1.7] max-w-xl [text-shadow:_0_1px_12px_rgba(0,0,0,0.7)]">
                 {t.heroDesc}
               </p>
 
-              <div className="flex flex-wrap items-center gap-5 pt-2">
-                <a
-                  href="#modelos"
-                  className="border border-white/55 hover:bg-[#8C4723] hover:border-[#8C4723] text-white font-navigation text-[10px] sm:text-[11px] uppercase tracking-[0.26em] font-medium px-6 py-3 transition-all duration-300 rounded-none"
-                >
-                  {t.heroLinkModels}
-                </a>
-                <a
-                  href="#proceso"
-                  className="text-white/85 hover:text-[#FDA377] font-navigation text-[10px] sm:text-[11px] uppercase tracking-[0.24em] font-medium underline underline-offset-4 transition-colors"
-                >
-                  {t.heroLinkProcess}
-                </a>
+              <p className="font-serif italic text-xl sm:text-[23px] leading-snug text-[#FDA377] max-w-xl [text-shadow:_0_2px_12px_rgba(0,0,0,0.75)]">
+                {t.heroOriginLine}
+              </p>
+
+              <div className="space-y-3.5 pt-2">
+                <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3.5">
+                  <button
+                    type="button"
+                    onClick={() => jumpToDiagnostic()}
+                    className="bg-[#8C4723] hover:bg-[#a6562b] border border-[#8C4723] hover:border-[#a6562b] text-white font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold px-7 py-4 transition-all duration-300 text-center cursor-pointer rounded-none shadow-lg"
+                  >
+                    {t.ctaPrimary}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={jumpToTechnicalCall}
+                    className="border border-white/65 hover:bg-white hover:text-[#1c1c18] text-white font-navigation text-xs sm:text-[13px] tracking-[0.06em] font-medium px-6 py-4 transition-all duration-300 text-center cursor-pointer rounded-none"
+                  >
+                    {t.ctaSecondary}
+                  </button>
+                </div>
+
+                <p className="font-body-md text-[13px] sm:text-sm text-white/85 leading-relaxed max-w-xl">
+                  {t.ctaMicrocopy}
+                </p>
               </div>
             </div>
 
-            {/* RIGHT COLUMN: REFINED EDITORIAL DIAGNOSTIC CARD */}
+            {/* RIGHT COLUMN: EDITORIAL 4-STEP DIAGNOSTIC CARD */}
             <div id="express-quote" className="lg:col-span-6 w-full">
-              <div id="quiz" className="bg-[#FCF9F3]/97 backdrop-blur-md text-[#1c1c18] border border-[#d9c2b6]/60 border-t-[3px] border-t-[#8C4723] shadow-2xl p-6 sm:p-8 text-left rounded-none">
+              <div
+                id="quiz"
+                className="bg-[#FCF9F3]/98 backdrop-blur-md text-[#1c1c18] border border-[#d9c2b6]/70 border-t-[3px] border-t-[#8C4723] shadow-2xl p-7 sm:p-9 text-left rounded-none"
+              >
                 {quizStep <= 4 && (
-                  <div className="border-b border-[#1c1c18]/10 pb-4 mb-5">
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <span className="font-navigation text-[10px] uppercase tracking-[0.3em] text-primary font-semibold">
+                  <div className="border-b border-[#1c1c18]/12 pb-5 mb-6">
+                    <div className="flex items-center justify-between gap-3 mb-2">
+                      <span className="font-navigation text-[11px] uppercase tracking-[0.28em] text-primary font-semibold">
                         {t.quizEyebrow}
                       </span>
-                      <span className="font-navigation text-[10px] uppercase tracking-[0.2em] text-[#53443a] font-semibold">
-                        0{quizStep} / 04
+                      <span className="font-navigation text-xs tracking-[0.12em] text-[#53443a] font-semibold">
+                        {t.quizStepBadge(quizStep)}
                       </span>
                     </div>
-                    <h2 className="font-serif text-xl sm:text-2xl font-medium text-[#1c1c18] leading-snug">
+                    <h2 className="font-serif text-2xl sm:text-[26px] font-medium text-[#1c1c18] leading-snug">
                       {t.quizTitle}
                     </h2>
 
-                    <div className="mt-3.5 flex items-center gap-3">
-                      <div className="flex-1 h-[2px] bg-[#1c1c18]/10 overflow-hidden">
+                    <div className="mt-4 flex items-center gap-3">
+                      <div className="flex-1 h-[2px] bg-[#1c1c18]/12 overflow-hidden">
                         <div
                           className="h-full bg-[#8C4723] transition-all duration-300"
                           style={{ width: `${(quizStep / 4) * 100}%` }}
@@ -1151,7 +1386,7 @@ export default function MaquilasV4({ lang = "es" }) {
                         <button
                           type="button"
                           onClick={() => setQuizStep((s) => Math.max(1, s - 1))}
-                          className="text-[10px] font-navigation uppercase tracking-[0.2em] font-semibold text-[#8C4723] hover:underline cursor-pointer shrink-0"
+                          className="font-navigation text-xs font-semibold text-[#8C4723] hover:underline cursor-pointer shrink-0"
                         >
                           {t.backBtn}
                         </button>
@@ -1162,37 +1397,37 @@ export default function MaquilasV4({ lang = "es" }) {
 
                 {/* STEP 1 */}
                 {quizStep === 1 && (
-                  <div className="space-y-3.5">
-                    <h3 className="font-serif text-lg text-[#1c1c18] font-medium">{t.step1Title}</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-4">
+                    <h3 className="font-serif text-xl text-[#1c1c18] font-medium">{t.step1Title}</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       {t.step1Opts.map((opt, idx) => (
                         <button
                           key={opt.title}
                           type="button"
                           onClick={() => handleNextStep("profile", opt.title, 2)}
-                          className="text-left p-4 bg-white border border-[#1c1c18]/12 hover:border-[#8C4723] hover:bg-[#8C4723] transition-all duration-300 flex flex-col justify-between group cursor-pointer rounded-none"
+                          className="text-left p-5 bg-white border border-[#1c1c18]/12 hover:border-[#8C4723] hover:bg-[#8C4723] transition-all duration-300 flex flex-col justify-between gap-2 group cursor-pointer rounded-none"
                         >
-                          <div className="flex items-center justify-between w-full mb-1.5">
-                            <span className="font-serif text-sm text-[#8C4723] group-hover:text-[#ffdbc7]">
+                          <div className="flex items-center justify-between w-full">
+                            <span className="font-serif text-base text-[#8C4723] group-hover:text-[#ffdbc7]">
                               0{idx + 1}
                             </span>
-                            <span className="material-symbols-outlined text-sm text-[#8C4723] group-hover:text-white">
+                            <span className="material-symbols-outlined text-base text-[#8C4723] group-hover:text-white">
                               arrow_forward
                             </span>
                           </div>
                           <div>
-                            <div className="font-serif text-[17px] font-semibold text-[#1c1c18] group-hover:text-white leading-snug">
+                            <div className="font-serif text-xl font-medium text-[#1c1c18] group-hover:text-white leading-snug">
                               {opt.title}
                             </div>
-                            <p className="text-xs text-[#53443a] group-hover:text-white/85 mt-0.5 leading-snug">
+                            <p className="font-body-md text-[14px] text-[#53443a] group-hover:text-white/90 mt-1 leading-snug">
                               {opt.desc}
                             </p>
                           </div>
                         </button>
                       ))}
                     </div>
-                    <p className="text-[11px] text-[#53443a] pt-1 flex items-center gap-1.5">
-                      <span className="text-[#8C4723]">✓</span>
+                    <p className="font-body-md text-[13px] text-[#53443a] pt-1 flex items-center gap-2">
+                      <span className="text-[#8C4723] font-semibold">✓</span>
                       <span>{t.quizNda}</span>
                     </p>
                   </div>
@@ -1200,25 +1435,25 @@ export default function MaquilasV4({ lang = "es" }) {
 
                 {/* STEP 2 */}
                 {quizStep === 2 && (
-                  <div className="space-y-3">
-                    <h3 className="font-serif text-lg text-[#1c1c18] font-medium">{t.step2Title}</h3>
-                    <div className="space-y-2">
+                  <div className="space-y-4">
+                    <h3 className="font-serif text-xl text-[#1c1c18] font-medium">{t.step2Title}</h3>
+                    <div className="space-y-2.5">
                       {t.step2Opts.map((opt, idx) => (
                         <button
                           key={opt}
                           type="button"
                           onClick={() => handleNextStep("solution", opt, 3)}
-                          className="w-full text-left px-4 py-3.5 bg-white border border-[#1c1c18]/12 hover:border-[#8C4723] hover:bg-[#8C4723] transition-all duration-300 flex items-center justify-between gap-3 group cursor-pointer rounded-none"
+                          className="w-full text-left px-5 py-4 bg-white border border-[#1c1c18]/12 hover:border-[#8C4723] hover:bg-[#8C4723] transition-all duration-300 flex items-center justify-between gap-3 group cursor-pointer rounded-none"
                         >
-                          <div className="flex items-center gap-3">
-                            <span className="font-serif text-sm text-[#8C4723] group-hover:text-[#ffdbc7] shrink-0">
+                          <div className="flex items-center gap-3.5">
+                            <span className="font-serif text-base text-[#8C4723] group-hover:text-[#ffdbc7] shrink-0">
                               0{idx + 1}
                             </span>
-                            <span className="text-sm text-[#1c1c18] group-hover:text-white leading-snug">
+                            <span className="font-body-md text-[15px] text-[#1c1c18] group-hover:text-white leading-snug">
                               {opt}
                             </span>
                           </div>
-                          <span className="material-symbols-outlined text-sm text-[#8C4723] group-hover:text-white shrink-0">
+                          <span className="material-symbols-outlined text-base text-[#8C4723] group-hover:text-white shrink-0">
                             arrow_forward
                           </span>
                         </button>
@@ -1229,25 +1464,25 @@ export default function MaquilasV4({ lang = "es" }) {
 
                 {/* STEP 3 */}
                 {quizStep === 3 && (
-                  <div className="space-y-3">
-                    <h3 className="font-serif text-lg text-[#1c1c18] font-medium">{t.step3Title}</h3>
-                    <div className="space-y-2">
+                  <div className="space-y-4">
+                    <h3 className="font-serif text-xl text-[#1c1c18] font-medium">{t.step3Title}</h3>
+                    <div className="space-y-2.5">
                       {t.step3Opts.map((opt, idx) => (
                         <button
                           key={opt}
                           type="button"
-                          onClick={() => handleNextStep("stage", opt, 4)}
-                          className="w-full text-left px-4 py-3.5 bg-white border border-[#1c1c18]/12 hover:border-[#8C4723] hover:bg-[#8C4723] transition-all duration-300 flex items-center justify-between gap-3 group cursor-pointer rounded-none"
+                          onClick={() => handleNextStep("market", opt, 4)}
+                          className="w-full text-left px-5 py-4 bg-white border border-[#1c1c18]/12 hover:border-[#8C4723] hover:bg-[#8C4723] transition-all duration-300 flex items-center justify-between gap-3 group cursor-pointer rounded-none"
                         >
-                          <div className="flex items-center gap-3">
-                            <span className="font-serif text-sm text-[#8C4723] group-hover:text-[#ffdbc7] shrink-0">
+                          <div className="flex items-center gap-3.5">
+                            <span className="font-serif text-base text-[#8C4723] group-hover:text-[#ffdbc7] shrink-0">
                               0{idx + 1}
                             </span>
-                            <span className="text-sm text-[#1c1c18] group-hover:text-white leading-snug">
+                            <span className="font-body-md text-[15px] text-[#1c1c18] group-hover:text-white leading-snug">
                               {opt}
                             </span>
                           </div>
-                          <span className="material-symbols-outlined text-sm text-[#8C4723] group-hover:text-white shrink-0">
+                          <span className="material-symbols-outlined text-base text-[#8C4723] group-hover:text-white shrink-0">
                             arrow_forward
                           </span>
                         </button>
@@ -1258,43 +1493,51 @@ export default function MaquilasV4({ lang = "es" }) {
 
                 {/* STEP 4: ROUTE PREVIEW + CONTACT */}
                 {quizStep === 4 && (
-                  <form onSubmit={handleQuizSubmit} className="space-y-3.5">
-                    <div className="bg-[#F6F2EA] border-l-2 border-[#8C4723] px-3.5 py-2.5">
-                      <div className="font-navigation text-[10px] uppercase tracking-[0.2em] font-bold text-[#8C4723]">
+                  <form onSubmit={handleQuizSubmit} className="space-y-4">
+                    <div className="bg-[#F6F2EA] border-l-2 border-[#8C4723] px-4 py-3.5">
+                      <div className="font-navigation text-[11px] uppercase tracking-[0.2em] font-semibold text-[#8C4723]">
                         {routeSummary.badge}
                       </div>
-                      <p className="text-xs sm:text-[13px] text-[#1c1c18] mt-0.5 leading-snug">
+                      <p className="font-body-md text-[14px] text-[#1c1c18] mt-1 leading-relaxed">
                         {routeSummary.focus}
                       </p>
                     </div>
 
-                    <h3 className="font-serif text-lg text-[#1c1c18] font-medium">{t.step4Title}</h3>
+                    <h3 className="font-serif text-xl text-[#1c1c18] font-medium">{t.step4Title}</h3>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <input
                         required
                         type="text"
                         value={contactForm.name}
                         onChange={(e) => setContactForm((p) => ({ ...p, name: e.target.value }))}
                         placeholder={t.fieldName}
-                        className="w-full bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-3.5 py-2.5 text-sm text-[#1c1c18] rounded-none"
+                        className="w-full bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-4 py-3 font-body-md text-[15px] text-[#1c1c18] rounded-none"
                       />
                       <input
-                        required
-                        type="email"
-                        value={contactForm.email}
-                        onChange={(e) => setContactForm((p) => ({ ...p, email: e.target.value }))}
-                        placeholder={t.fieldEmail}
-                        className="w-full bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-3.5 py-2.5 text-sm text-[#1c1c18] rounded-none"
+                        type="text"
+                        value={contactForm.company}
+                        onChange={(e) => setContactForm((p) => ({ ...p, company: e.target.value }))}
+                        placeholder={t.fieldCompany}
+                        className="w-full bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-4 py-3 font-body-md text-[15px] text-[#1c1c18] rounded-none"
                       />
                     </div>
 
-                    <div className="grid grid-cols-12 gap-2">
+                    <input
+                      required
+                      type="email"
+                      value={contactForm.email}
+                      onChange={(e) => setContactForm((p) => ({ ...p, email: e.target.value }))}
+                      placeholder={t.fieldEmail}
+                      className="w-full bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-4 py-3 font-body-md text-[15px] text-[#1c1c18] rounded-none"
+                    />
+
+                    <div className="grid grid-cols-12 gap-2.5">
                       <select
-                        value={contactForm.lada}
+                        value={effectiveLada}
                         onChange={(e) => setContactForm((p) => ({ ...p, lada: e.target.value }))}
                         aria-label="Country code"
-                        className="col-span-5 sm:col-span-4 bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-2 py-2.5 text-xs text-[#1c1c18] rounded-none"
+                        className="col-span-5 sm:col-span-4 bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-3 py-3 font-body-md text-sm text-[#1c1c18] rounded-none"
                       >
                         {COUNTRY_CODES.map((c) => (
                           <option key={`${c.code}-${c.label}`} value={c.code}>
@@ -1310,16 +1553,16 @@ export default function MaquilasV4({ lang = "es" }) {
                           setContactForm((p) => ({ ...p, phone: e.target.value.replace(/[^\d\s-]/g, "") }))
                         }
                         placeholder={t.fieldPhone}
-                        className="col-span-7 sm:col-span-8 bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-3.5 py-2.5 text-sm text-[#1c1c18] rounded-none"
+                        className="col-span-7 sm:col-span-8 bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-4 py-3 font-body-md text-[15px] text-[#1c1c18] rounded-none"
                       />
                     </div>
 
                     <input
                       type="text"
-                      value={contactForm.company}
-                      onChange={(e) => setContactForm((p) => ({ ...p, company: e.target.value }))}
-                      placeholder={t.fieldCompany}
-                      className="w-full bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-3.5 py-2.5 text-sm text-[#1c1c18] rounded-none"
+                      value={contactForm.volume}
+                      onChange={(e) => setContactForm((p) => ({ ...p, volume: e.target.value }))}
+                      placeholder={t.fieldVolume}
+                      className="w-full bg-white border border-[#1c1c18]/15 focus:border-[#8C4723] focus:outline-none px-4 py-3 font-body-md text-[15px] text-[#1c1c18] rounded-none"
                     />
 
                     <div className="hidden" aria-hidden="true">
@@ -1339,7 +1582,7 @@ export default function MaquilasV4({ lang = "es" }) {
                     />
 
                     {quizError && (
-                      <div className="p-2.5 bg-red-50 border border-red-200 text-red-800 text-xs">
+                      <div className="p-3 bg-red-50 border border-red-200 text-red-800 font-body-md text-sm">
                         {quizError}
                       </div>
                     )}
@@ -1347,7 +1590,7 @@ export default function MaquilasV4({ lang = "es" }) {
                     <button
                       type="submit"
                       disabled={isSubmittingQuiz}
-                      className="w-full bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-[11px] uppercase tracking-[0.26em] font-semibold py-3.5 px-5 transition-all duration-300 disabled:opacity-50 cursor-pointer rounded-none"
+                      className="w-full bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold py-4 px-6 transition-all duration-300 disabled:opacity-50 cursor-pointer rounded-none"
                     >
                       {isSubmittingQuiz ? t.quizSubmitting : t.quizSubmitBtn}
                     </button>
@@ -1356,35 +1599,35 @@ export default function MaquilasV4({ lang = "es" }) {
 
                 {/* STEP 5: POST-QUALIFICATION SUCCESS + OPTIONAL CAL.COM */}
                 {quizStep === 5 && (
-                  <div className="py-4 text-center space-y-4">
+                  <div className="py-4 text-center space-y-5">
                     <span className="material-symbols-outlined text-4xl text-[#8C4723]">verified</span>
-                    <h3 className="font-serif text-2xl font-medium text-[#1c1c18]">{t.quizSuccessTitle}</h3>
-                    <p className="text-sm text-[#53443a] leading-relaxed max-w-md mx-auto">
+                    <h3 className="font-serif text-3xl font-medium text-[#1c1c18]">{t.quizSuccessTitle}</h3>
+                    <p className="font-body-md text-[15px] text-[#53443a] leading-relaxed max-w-md mx-auto">
                       {t.quizSuccessDesc}
                     </p>
 
-                    <div className="space-y-2.5 pt-2">
+                    <div className="space-y-3 pt-2">
                       {showScheduler && (
                         <button
                           type="button"
                           onClick={() => setShowPostQuizCal((prev) => !prev)}
-                          className="w-full bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-[11px] uppercase tracking-[0.22em] font-semibold py-3.5 px-4 transition-all cursor-pointer rounded-none"
+                          className="w-full bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold py-4 px-5 transition-all cursor-pointer rounded-none"
                         >
                           {showPostQuizCal ? t.quizHideCalBtn : t.quizUnlockCalBtn}
                         </button>
                       )}
 
                       {showScheduler && showPostQuizCal && (
-                        <div className="bg-white border border-[#1c1c18]/12 p-3 text-left space-y-2">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-medium text-[#1c1c18]">
-                              {isEs ? "Calendario Técnico · 30 min" : "Technical Calendar · 30 min"}
+                        <div className="bg-white border border-[#1c1c18]/12 p-4 text-left space-y-2.5">
+                          <div className="flex items-center justify-between text-sm">
+                            <span className="font-body-md font-medium text-[#1c1c18]">
+                              {isEs ? "Llamada técnica · 30 min" : "Technical Call · 30 min"}
                             </span>
                             <a
                               href="https://cal.com/internationalcasaloy"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-[#8C4723] hover:underline"
+                              className="text-[#8C4723] hover:underline font-body-md text-sm"
                             >
                               {t.quizCalExternal}
                             </a>
@@ -1402,7 +1645,7 @@ export default function MaquilasV4({ lang = "es" }) {
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => trackLeadConversion("post_quiz_whatsapp", { language: lang })}
-                        className="w-full inline-flex items-center justify-center gap-2 border border-[#1c1c18]/20 hover:border-[#8C4723] text-[#1c1c18] hover:text-[#8C4723] font-navigation text-[11px] uppercase tracking-[0.22em] font-semibold py-3 px-4 transition-all rounded-none"
+                        className="w-full inline-flex items-center justify-center gap-2 border border-[#1c1c18]/25 hover:border-[#8C4723] text-[#1c1c18] hover:text-[#8C4723] font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold py-3.5 px-5 transition-all rounded-none"
                       >
                         <span>{t.quizWaFollowup}</span>
                       </a>
@@ -1411,7 +1654,7 @@ export default function MaquilasV4({ lang = "es" }) {
                     <button
                       type="button"
                       onClick={handleResetQuiz}
-                      className="text-[11px] text-[#8C4723] underline underline-offset-4 cursor-pointer font-navigation uppercase tracking-[0.2em]"
+                      className="font-navigation text-xs text-[#8C4723] underline underline-offset-4 cursor-pointer"
                     >
                       {t.quizReset}
                     </button>
@@ -1424,18 +1667,18 @@ export default function MaquilasV4({ lang = "es" }) {
       </section>
 
       {/* =====================================================================
-          §2. SIGNATURE CASA LOY TRUST BAR (KPIs + CERTIFICATIONS IN ONE CLEAN LINE)
+          §2. SIGNATURE CASA LOY TRUST BAR
           ===================================================================== */}
-      <div className="bg-[#F6F2EA] border-y border-[#1c1c18]/10 py-4">
-        <div className="max-w-[1300px] mx-auto px-6">
-          <div className="flex flex-wrap justify-center items-center gap-y-2 gap-x-4 sm:gap-x-6 text-center">
+      <div className="bg-[#F6F2EA] border-y border-[#1c1c18]/10 py-5">
+        <div className="max-w-[1280px] mx-auto px-6">
+          <div className="flex flex-wrap justify-center items-center gap-y-2.5 gap-x-5 sm:gap-x-7 text-center">
             {t.trustItems.map((item, idx) => (
               <React.Fragment key={item}>
                 {idx > 0 && (
                   <span className="text-[#8C4723] text-xs select-none hidden sm:inline">✦</span>
                 )}
                 <span
-                  className={`font-navigation text-[11px] sm:text-xs uppercase tracking-[0.18em] ${
+                  className={`font-navigation text-xs sm:text-[13px] tracking-[0.12em] ${
                     idx === 0 ? "font-bold text-[#8C4723]" : "font-semibold text-[#1c1c18]"
                   }`}
                 >
@@ -1448,37 +1691,39 @@ export default function MaquilasV4({ lang = "es" }) {
       </div>
 
       {/* =====================================================================
-          §3. PRODUCTION MODELS — 3 CLEAN EDITORIAL CARDS
+          §3. PRODUCTION MODELS — 3 EDITORIAL CARDS
           ===================================================================== */}
-      <section id="modelos" className="py-14 md:py-20 bg-[#fcf9f3]">
-        <div className="max-w-[1240px] mx-auto px-6 text-left">
+      <section id="modelos" className="py-20 md:py-28 bg-[#fcf9f3]">
+        <div className="max-w-[1240px] mx-auto px-6 sm:px-8 text-left">
           <Reveal>
-            <div className="max-w-2xl mb-10">
-              <span className="font-navigation text-[11px] text-primary uppercase tracking-[0.35em] font-semibold block mb-2">
+            <div className="max-w-3xl mb-12 md:mb-14 space-y-3">
+              <span className="font-navigation text-[11px] sm:text-xs text-primary uppercase tracking-[0.3em] font-semibold block">
                 {t.modelsEyebrow}
               </span>
-              <h2 className="font-serif text-[clamp(28px,3.2vw,44px)] font-light text-[#1c1c18] leading-[1.12] mb-2">
+              <h2 className="font-serif text-[clamp(32px,3.6vw,48px)] font-normal text-[#1c1c18] leading-[1.12]">
                 {t.modelsTitle}
               </h2>
-              <p className="text-sm sm:text-[15px] text-[#53443a]">{t.modelsSub}</p>
+              <p className="font-body-lg text-base sm:text-[17px] text-[#53443a] leading-relaxed">
+                {t.modelsSub}
+              </p>
             </div>
           </Reveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-7 lg:gap-8">
             {t.models.map((model, idx) => (
-              <Reveal key={model.num} delay={idx * 80}>
+              <Reveal key={model.num} delay={idx * 80} className="h-full">
                 <div
-                  className={`p-7 bg-white flex flex-col justify-between h-full relative transition-all duration-500 hover:shadow-xl rounded-none ${
+                  className={`p-8 sm:p-9 bg-white flex flex-col justify-between h-full relative transition-all duration-500 hover:shadow-xl rounded-none ${
                     model.featured
                       ? "border-2 border-[#8C4723]"
-                      : "border border-[#1c1c18]/10 hover:border-[#8C4723]/45"
+                      : "border border-[#1c1c18]/12 hover:border-[#8C4723]/50"
                   }`}
                 >
                   <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <span className="font-serif text-2xl font-light text-primary">{model.num}</span>
+                    <div className="flex items-center justify-between mb-6">
+                      <span className="font-serif text-3xl font-normal text-primary">{model.num}</span>
                       <span
-                        className={`font-navigation text-[9px] uppercase tracking-[0.22em] px-2.5 py-1 font-semibold ${
+                        className={`font-navigation text-[11px] tracking-[0.14em] px-3 py-1.5 font-semibold ${
                           model.featured
                             ? "bg-[#8C4723] text-white"
                             : "bg-[#F6F2EA] text-primary border border-[#1c1c18]/10"
@@ -1488,22 +1733,27 @@ export default function MaquilasV4({ lang = "es" }) {
                       </span>
                     </div>
 
-                    <h3 className="font-serif text-2xl font-semibold text-[#1c1c18] mb-2 leading-snug">
+                    <h3 className="font-serif text-2xl sm:text-[28px] font-medium text-[#1c1c18] mb-3 leading-snug">
                       {model.title}
                     </h3>
-                    <p className="text-sm text-[#53443a] leading-relaxed mb-5">{model.idealFor}</p>
+                    <p className="font-body-md text-[15px] sm:text-base text-[#53443a] leading-relaxed mb-6">
+                      {model.idealFor}
+                    </p>
 
-                    <ul className="space-y-2.5 mb-7 border-t border-[#1c1c18]/10 pt-5">
+                    <ul className="space-y-3.5 mb-8 border-t border-[#1c1c18]/10 pt-6">
                       {model.bullets.map((b, bIdx) => (
-                        <li key={bIdx} className="flex items-start gap-2 text-sm text-[#1c1c18] leading-snug">
-                          <span className="text-[#8C4723] text-xs mt-1 shrink-0">✦</span>
+                        <li
+                          key={bIdx}
+                          className="flex items-start gap-3 font-body-md text-[15px] text-[#1c1c18] leading-relaxed"
+                        >
+                          <span className="text-[#8C4723] text-xs mt-1.5 shrink-0">✦</span>
                           <span>{b}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="space-y-2.5 pt-2">
+                  <div className="space-y-3 pt-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -1513,7 +1763,7 @@ export default function MaquilasV4({ lang = "es" }) {
                           targetStep: 3
                         })
                       }
-                      className={`w-full font-navigation text-[10px] sm:text-[11px] uppercase tracking-[0.25em] font-medium py-3 px-4 transition-all duration-500 cursor-pointer rounded-none ${
+                      className={`w-full font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold py-4 px-5 transition-all duration-300 cursor-pointer rounded-none ${
                         model.featured
                           ? "bg-[#8C4723] hover:bg-[#a6562b] text-white"
                           : "bg-transparent border border-[#8C4723] text-[#8C4723] hover:bg-[#8C4723] hover:text-white"
@@ -1524,7 +1774,7 @@ export default function MaquilasV4({ lang = "es" }) {
                     {model.secondaryLink && (
                       <Link
                         to={model.secondaryLink.to}
-                        className="block text-center text-xs text-[#53443a] hover:text-[#8C4723] underline underline-offset-4 pt-1"
+                        className="block text-center font-body-md text-sm text-[#53443a] hover:text-[#8C4723] underline underline-offset-4 pt-1"
                       >
                         {model.secondaryLink.label}
                       </Link>
@@ -1538,99 +1788,152 @@ export default function MaquilasV4({ lang = "es" }) {
       </section>
 
       {/* =====================================================================
-          §4. WHY CASA LOY — 4 CONCISE RISK-MITIGATION CARDS (BEFORE STATIONS)
+          §4. WHY CASA LOY — 6 EDITORIAL PILLARS (3×2 BALANCED GRID)
           ===================================================================== */}
-      <section id="por-que-casa-loy" className="py-14 md:py-20 bg-[#F6F2EA] border-y border-[#1c1c18]/10">
-        <div className="max-w-[1240px] mx-auto px-6 text-left">
+      <section id="por-que-casa-loy" className="py-20 md:py-28 bg-[#F6F2EA] border-y border-[#1c1c18]/10">
+        <div className="max-w-[1240px] mx-auto px-6 sm:px-8 text-left">
           <Reveal>
-            <div className="max-w-2xl mb-10">
-              <span className="font-navigation text-[11px] text-primary uppercase tracking-[0.35em] font-semibold block mb-2">
+            <div className="max-w-3xl mb-12 md:mb-14 space-y-3">
+              <span className="font-navigation text-[11px] sm:text-xs text-primary uppercase tracking-[0.3em] font-semibold block">
                 {t.whyEyebrow}
               </span>
-              <h2 className="font-serif text-[clamp(28px,3.2vw,44px)] font-light text-[#1c1c18] leading-[1.12] mb-2">
+              <h2 className="font-serif text-[clamp(32px,3.6vw,48px)] font-normal text-[#1c1c18] leading-[1.12]">
                 {t.whyTitle}
               </h2>
-              <p className="text-sm sm:text-[15px] text-[#53443a]">{t.whySub}</p>
+              <p className="font-body-lg text-base sm:text-[17px] text-[#53443a] leading-relaxed">
+                {t.whySub}
+              </p>
             </div>
           </Reveal>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-7">
             {t.risks.map((item, idx) => (
-              <Reveal key={item.num} delay={idx * 70}>
-                <div className="p-6 bg-white border border-[#1c1c18]/10 hover:border-[#8C4723]/40 hover:shadow-md transition-all duration-500 h-full rounded-none">
-                  <span className="font-serif text-2xl font-light text-primary block mb-2">{item.num}</span>
-                  <h3 className="font-serif text-xl font-medium text-[#1c1c18] mb-2 leading-snug">
+              <Reveal key={item.num} delay={idx * 60} className="h-full">
+                <div className="p-7 sm:p-8 bg-white border border-[#1c1c18]/10 hover:border-[#8C4723]/45 hover:shadow-md transition-all duration-500 h-full flex flex-col justify-start rounded-none">
+                  <span className="font-serif text-3xl font-normal text-primary block mb-3">
+                    {item.num}
+                  </span>
+                  <h3 className="font-serif text-2xl font-medium text-[#1c1c18] mb-3 leading-snug">
                     {item.title}
                   </h3>
-                  <p className="text-sm text-[#53443a] leading-relaxed">{item.desc}</p>
+                  <p className="font-body-md text-[15px] text-[#53443a] leading-relaxed">
+                    {item.desc}
+                  </p>
                 </div>
               </Reveal>
             ))}
           </div>
+
+          <Reveal delay={180}>
+            <div className="mt-12 flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={() => jumpToDiagnostic()}
+                className="bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold px-7 py-4 transition-all duration-300 cursor-pointer rounded-none"
+              >
+                {t.ctaPrimary}
+              </button>
+              <button
+                type="button"
+                onClick={jumpToTechnicalCall}
+                className="border border-[#1c1c18]/25 hover:border-[#8C4723] text-[#1c1c18] hover:text-[#8C4723] font-navigation text-xs sm:text-[13px] tracking-[0.06em] font-semibold px-6 py-4 transition-all duration-300 cursor-pointer rounded-none"
+              >
+                {t.ctaSecondary}
+              </button>
+            </div>
+          </Reveal>
         </div>
       </section>
 
       {/* =====================================================================
-          §5. 7-PHASE ROADMAP (CRISP, BREATHING, SCANNABLE)
+          §5. 7-PHASE METHODOLOGY (SPACIOUS READABLE EDITORIAL GRID)
           ===================================================================== */}
-      <section id="proceso" className="py-14 md:py-20 bg-[#fcf9f3]">
-        <div className="max-w-[1240px] mx-auto px-6 text-left">
+      <section id="proceso" className="py-20 md:py-28 bg-[#fcf9f3]">
+        <div className="max-w-[1240px] mx-auto px-6 sm:px-8 text-left">
           <Reveal>
-            <div className="max-w-2xl mb-10">
-              <span className="font-navigation text-[11px] text-primary uppercase tracking-[0.35em] font-semibold block mb-2">
+            <div className="max-w-3xl mb-12 md:mb-14 space-y-3">
+              <span className="font-navigation text-[11px] sm:text-xs text-primary uppercase tracking-[0.3em] font-semibold block">
                 {t.processEyebrow}
               </span>
-              <h2 className="font-serif text-[clamp(28px,3.2vw,44px)] font-light text-[#1c1c18] leading-[1.12] mb-2">
+              <h2 className="font-serif text-[clamp(32px,3.6vw,48px)] font-normal text-[#1c1c18] leading-[1.12]">
                 {t.processTitle}
               </h2>
-              <p className="text-sm sm:text-[15px] text-[#53443a]">{t.processSub}</p>
+              <p className="font-body-lg text-base sm:text-[17px] text-[#53443a] leading-relaxed">
+                {t.processSub}
+              </p>
             </div>
           </Reveal>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3.5">
-            {t.processSteps.map((step, idx) => (
-              <div
-                key={step.num}
-                className={`p-4 bg-white border text-left flex flex-col justify-between rounded-none ${
-                  idx === 6 ? "border-[#8C4723] bg-[#FAF6F0]" : "border-[#1c1c18]/10"
-                }`}
-              >
-                <span className="font-navigation text-[10px] text-[#8C4723] font-semibold uppercase tracking-[0.2em] mb-3 block">
-                  {step.num}
-                </span>
-                <div>
-                  <h3 className="font-serif text-base sm:text-lg font-semibold text-[#1c1c18] mb-1 leading-snug">
-                    {step.title}
-                  </h3>
-                  <p className="text-xs sm:text-[13px] text-[#53443a] leading-snug">{step.desc}</p>
-                </div>
-              </div>
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {t.processSteps.map((step, idx) => {
+              const isFinalPhase = idx === 6;
+              return (
+                <Reveal
+                  key={step.num}
+                  delay={idx * 50}
+                  className={isFinalPhase ? "md:col-span-2 lg:col-span-3" : "h-full"}
+                >
+                  <div
+                    className={`p-7 sm:p-8 border text-left transition-all duration-300 rounded-none h-full ${
+                      isFinalPhase
+                        ? "bg-[#F6F2EA] border-[#8C4723] flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+                        : "bg-white border-[#1c1c18]/10 hover:border-[#8C4723]/45 flex flex-col justify-between"
+                    }`}
+                  >
+                    <div className={isFinalPhase ? "space-y-2 max-w-2xl" : "space-y-3"}>
+                      <span className="font-navigation text-xs text-[#8C4723] font-semibold tracking-[0.2em] block">
+                        {step.num}
+                      </span>
+                      <h3 className="font-serif text-2xl font-medium text-[#1c1c18] leading-snug">
+                        {step.title}
+                      </h3>
+                      <p className="font-body-md text-[15px] text-[#53443a] leading-relaxed">
+                        {step.desc}
+                      </p>
+                    </div>
+
+                    {isFinalPhase && (
+                      <div className="shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => jumpToDiagnostic()}
+                          className="bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold px-7 py-4 transition-all duration-300 cursor-pointer rounded-none whitespace-nowrap"
+                        >
+                          {t.processCta}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </Reveal>
+              );
+            })}
           </div>
         </div>
       </section>
 
       {/* =====================================================================
-          §6. INSIDE CASA LOY — 9 REAL STATIONS (CINEMATIC CASA LOY VIEWER)
+          §6. INSIDE CASA LOY — ALL 9 STATIONS CLEARLY NUMBERED (01–09)
           ===================================================================== */}
-      <section id="infraestructura" className="py-14 md:py-20 bg-[#F6F2EA] border-y border-[#1c1c18]/10">
-        <div className="max-w-[1240px] mx-auto px-6 text-left">
+      <section id="infraestructura" className="py-20 md:py-28 bg-[#F6F2EA] border-y border-[#1c1c18]/10">
+        <div className="max-w-[1240px] mx-auto px-6 sm:px-8 text-left">
           <Reveal>
-            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-7">
-              <div>
-                <span className="font-navigation text-[11px] text-primary uppercase tracking-[0.35em] font-semibold block mb-2">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+              <div className="space-y-3">
+                <span className="font-navigation text-[11px] sm:text-xs text-primary uppercase tracking-[0.3em] font-semibold block">
                   {t.insideEyebrow}
                 </span>
-                <h2 className="font-serif text-[clamp(28px,3.2vw,44px)] font-light text-[#1c1c18] leading-[1.12]">
+                <h2 className="font-serif text-[clamp(32px,3.6vw,48px)] font-normal text-[#1c1c18] leading-[1.12]">
                   {t.insideTitle}
                 </h2>
               </div>
-              <p className="text-sm sm:text-[15px] text-[#53443a] max-w-md">{t.insideSub}</p>
+              <p className="font-body-lg text-base sm:text-[17px] text-[#53443a] max-w-xl leading-relaxed">
+                {t.insideSub}
+              </p>
             </div>
           </Reveal>
 
           <Reveal delay={60}>
-            <div className="relative w-full aspect-[16/10] sm:aspect-[2.4/1] max-h-[420px] overflow-hidden border border-[#1c1c18]/15 shadow-md bg-black mb-4">
+            <div className="relative w-full aspect-[16/10] sm:aspect-[2.25/1] max-h-[480px] overflow-hidden border border-[#1c1c18]/15 shadow-md bg-black mb-6">
               {(() => {
                 const currentStation = stations[activeStation];
                 const currentImgObj = currentStation.images?.[activeStationImage] || currentStation.images[0];
@@ -1642,19 +1945,19 @@ export default function MaquilasV4({ lang = "es" }) {
                       alt={currentImgObj.label || currentStation.name}
                       className="w-full h-full object-cover brightness-[0.76] transition-all duration-700"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/30 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/88 via-black/32 to-transparent" />
 
                     {currentStation.images.length > 1 && (
-                      <div className="absolute top-4 right-4 z-20 flex flex-wrap items-center gap-1.5 bg-black/60 backdrop-blur-md p-1 border border-white/20">
+                      <div className="absolute top-4 right-4 z-20 flex flex-wrap items-center gap-1.5 bg-black/65 backdrop-blur-md p-1.5 border border-white/20">
                         {currentStation.images.map((imgItem, imgIdx) => (
                           <button
                             key={imgIdx}
                             type="button"
                             onClick={() => setActiveStationImage(imgIdx)}
-                            className={`px-2.5 py-1 font-navigation text-[10px] uppercase tracking-wider transition-all cursor-pointer ${
+                            className={`px-3 py-1.5 font-navigation text-xs tracking-[0.06em] transition-all cursor-pointer ${
                               activeStationImage === imgIdx
                                 ? "bg-[#8C4723] text-white font-semibold"
-                                : "text-white/80 hover:text-white"
+                                : "text-white/85 hover:text-white"
                             }`}
                           >
                             {imgItem.label}
@@ -1672,10 +1975,10 @@ export default function MaquilasV4({ lang = "es" }) {
                               prev === 0 ? currentStation.images.length - 1 : prev - 1
                             )
                           }
-                          aria-label="Previous Image"
-                          className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 flex items-center justify-center bg-black/55 hover:bg-[#8C4723] text-white border border-white/20 cursor-pointer"
+                          aria-label={isEs ? "Imagen anterior" : "Previous Image"}
+                          className="absolute left-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 flex items-center justify-center bg-black/55 hover:bg-[#8C4723] text-white border border-white/25 cursor-pointer"
                         >
-                          <span className="material-symbols-outlined text-sm">arrow_back</span>
+                          <span className="material-symbols-outlined text-base">arrow_back</span>
                         </button>
                         <button
                           type="button"
@@ -1684,31 +1987,33 @@ export default function MaquilasV4({ lang = "es" }) {
                               prev === currentStation.images.length - 1 ? 0 : prev + 1
                             )
                           }
-                          aria-label="Next Image"
-                          className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 flex items-center justify-center bg-black/55 hover:bg-[#8C4723] text-white border border-white/20 cursor-pointer"
+                          aria-label={isEs ? "Siguiente imagen" : "Next Image"}
+                          className="absolute right-4 top-1/2 -translate-y-1/2 z-20 w-10 h-10 flex items-center justify-center bg-black/55 hover:bg-[#8C4723] text-white border border-white/25 cursor-pointer"
                         >
-                          <span className="material-symbols-outlined text-sm">arrow_forward</span>
+                          <span className="material-symbols-outlined text-base">arrow_forward</span>
                         </button>
                       </>
                     )}
 
-                    <div className="absolute bottom-0 left-0 right-0 p-5 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-3 z-10">
-                      <div className="space-y-1.5 max-w-xl">
+                    <div className="absolute bottom-0 left-0 right-0 p-6 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 z-10">
+                      <div className="space-y-2 max-w-2xl">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-navigation text-[10px] text-white uppercase tracking-[0.2em] bg-[#8C4723] px-2.5 py-0.5 font-semibold">
+                          <span className="font-navigation text-[11px] text-white uppercase tracking-[0.2em] bg-[#8C4723] px-3 py-1 font-semibold">
                             {currentImgObj.copperTag}
                           </span>
-                          <span className="font-navigation text-[10px] text-white uppercase tracking-wider bg-white/15 backdrop-blur-md px-2.5 py-0.5 border border-white/20">
+                          <span className="font-navigation text-xs text-white bg-white/15 backdrop-blur-md px-3 py-1 border border-white/25">
                             {currentImgObj.whiteTag}
                           </span>
                         </div>
-                        <p className="text-white/90 text-sm leading-relaxed">{currentImgObj.desc}</p>
+                        <p className="font-body-md text-white/95 text-[15px] sm:text-base leading-relaxed">
+                          {currentImgObj.desc}
+                        </p>
                       </div>
-                      <div className="hidden sm:flex flex-col gap-1.5 items-end">
+                      <div className="hidden md:flex flex-col gap-1.5 items-end shrink-0">
                         {currentImgObj.specs.map((spec, sIdx) => (
                           <span
                             key={sIdx}
-                            className="font-navigation text-[10px] uppercase tracking-wider text-white bg-white/15 backdrop-blur-md px-2.5 py-0.5 border border-white/20"
+                            className="font-navigation text-xs text-white bg-white/15 backdrop-blur-md px-3 py-1 border border-white/25"
                           >
                             {spec}
                           </span>
@@ -1721,47 +2026,52 @@ export default function MaquilasV4({ lang = "es" }) {
             </div>
           </Reveal>
 
-          {/* 9 Station Buttons */}
-          <div className="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2">
+          {/* All 9 Station Buttons — Spacious & Legible */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
             {stations.map((s, idx) => (
               <button
-                key={idx}
+                key={s.num}
                 type="button"
                 onClick={() => {
                   setActiveStation(idx);
                   setActiveStationImage(0);
                 }}
-                className={`text-left p-2.5 border transition-all cursor-pointer rounded-none ${
+                className={`text-left px-4 py-3.5 border transition-all cursor-pointer rounded-none ${
                   activeStation === idx
-                    ? "bg-[#8C4723] border-[#8C4723] text-white"
-                    : "bg-white border-[#1c1c18]/10 hover:border-[#8C4723] text-[#53443a]"
+                    ? "bg-[#8C4723] border-[#8C4723] text-white shadow-sm"
+                    : "bg-white border-[#1c1c18]/12 hover:border-[#8C4723] text-[#1c1c18]"
                 }`}
               >
                 <span
-                  className={`font-navigation text-[9px] font-bold block ${
+                  className={`font-navigation text-[11px] font-semibold tracking-[0.15em] block mb-0.5 ${
                     activeStation === idx ? "text-[#ffdbc7]" : "text-[#8C4723]"
                   }`}
                 >
-                  {s.num || "✦"}
+                  {s.num}
                 </span>
-                <div className="font-serif text-sm font-medium truncate">{s.tag}</div>
+                <div className="font-serif text-lg font-medium leading-snug">{s.tag}</div>
               </button>
             ))}
           </div>
 
+          <p className="font-serif italic text-lg sm:text-xl text-[#53443a] mt-7">
+            {t.insideClosingNote}
+          </p>
+
           {/* Discreet Technical Index in DOM for Search & AI (GEO) */}
-          <details className="mt-4 text-left">
-            <summary className="cursor-pointer font-navigation text-[10px] uppercase tracking-[0.22em] text-[#53443a] hover:text-[#8C4723] select-none">
-              {isEs ? "Ver resumen técnico de las 9 estaciones +" : "View technical summary of all 9 stations +"}
+          <details className="mt-5 text-left">
+            <summary className="cursor-pointer font-navigation text-xs tracking-[0.14em] uppercase text-[#53443a] hover:text-[#8C4723] select-none font-semibold">
+              {t.insideSummaryToggle}
             </summary>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3 p-5 bg-white border border-[#1c1c18]/10">
-              {stations.map((st, idx) => (
-                <div key={idx} className="text-xs text-[#53443a] space-y-0.5">
-                  <div className="font-serif text-sm font-semibold text-[#1c1c18]">
-                    {st.num ? `${st.num}. ` : ""}
-                    {st.name}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-4 p-7 bg-white border border-[#1c1c18]/10">
+              {stations.map((st) => (
+                <div key={st.num} className="space-y-1">
+                  <div className="font-serif text-lg font-medium text-[#1c1c18]">
+                    {st.num}. {st.name}
                   </div>
-                  <p className="leading-snug">{st.images.map((im) => `${im.label}: ${im.desc}`).join(" ")}</p>
+                  <p className="font-body-md text-sm text-[#53443a] leading-relaxed">
+                    {st.images.map((im) => `${im.label}: ${im.desc}`).join(" ")}
+                  </p>
                 </div>
               ))}
             </div>
@@ -1770,210 +2080,339 @@ export default function MaquilasV4({ lang = "es" }) {
       </section>
 
       {/* =====================================================================
-          §7. SUSTAINABILITY & CERTIFICATIONS (CLEAN TWO-COLUMN EDITORIAL)
+          §7. CERTIFICATIONS & RESPONSIBLE PRODUCTION (2-COLUMN EDITORIAL)
           ===================================================================== */}
-      <section id="certificaciones" className="py-14 md:py-20 bg-[#fcf9f3]">
-        <div className="max-w-[1240px] mx-auto px-6 text-left">
+      <section id="certificaciones" className="py-20 md:py-28 bg-[#fcf9f3]">
+        <div className="max-w-[1240px] mx-auto px-6 sm:px-8 text-left">
           <Reveal>
-            <div className="max-w-2xl mb-10">
-              <span className="font-navigation text-[11px] text-primary uppercase tracking-[0.35em] font-semibold block mb-2">
+            <div className="max-w-3xl mb-12 md:mb-14 space-y-3">
+              <span className="font-navigation text-[11px] sm:text-xs text-primary uppercase tracking-[0.3em] font-semibold block">
                 {t.sustEyebrow}
               </span>
-              <h2 className="font-serif text-[clamp(28px,3.2vw,44px)] font-light text-[#1c1c18] leading-[1.12] mb-2">
+              <h2 className="font-serif text-[clamp(32px,3.6vw,48px)] font-normal text-[#1c1c18] leading-[1.12]">
                 {t.sustTitle}
               </h2>
-              <p className="text-sm sm:text-[15px] text-[#53443a]">{t.sustSub}</p>
+              <p className="font-body-lg text-base sm:text-[17px] text-[#53443a] leading-relaxed">
+                {t.sustSub}
+              </p>
             </div>
           </Reveal>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Sustainability */}
-            <div className="bg-white border border-[#1c1c18]/10 p-6 space-y-4">
-              <span className="font-navigation text-[10px] uppercase tracking-[0.25em] text-primary font-semibold block border-b border-[#1c1c18]/10 pb-3">
-                {isEs ? "Economía Circular" : "Circular Sustainability"}
-              </span>
-
-              {[
-                {
-                  img: "/Paneles Solares.webp",
-                  title: isEs ? "Energía Solar Fotovoltaica" : "Photovoltaic Solar Energy",
-                  desc: isEs
-                    ? "Energía limpia en planta para reducir emisiones de CO₂."
-                    : "Clean solar arrays powering facilities and lowering CO₂."
-                },
-                {
-                  img: "/Compostaje.webp",
-                  title: isEs ? "Composta de Vinazas y Bagazo" : "Vinazas & Bagasse Composting",
-                  desc: isEs
-                    ? "100% de subproductos orgánicos convertidos en bio-composta."
-                    : "100% organic upcycling into bio-compost for estate soil."
-                },
-                {
-                  img: "/Empleado Jimador Casa Loy Tequilera.webp",
-                  title: isEs ? "Desarrollo Social en Ayotlán" : "Community & Fair Labor",
-                  desc: isEs
-                    ? "Empleo formal y bienestar para familias agaveras de Jalisco."
-                    : "Formal employment and training for Highland jimador families."
-                }
-              ].map((s) => (
-                <div key={s.title} className="flex items-center gap-4">
-                  <img src={s.img} alt={s.title} className="w-16 h-16 object-cover shrink-0" />
-                  <div>
-                    <h3 className="font-serif text-lg font-medium text-[#1c1c18]">{s.title}</h3>
-                    <p className="text-sm text-[#53443a] leading-snug">{s.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Certifications */}
-            <div className="bg-white border border-[#1c1c18]/10 p-6 space-y-3.5">
-              <span className="font-navigation text-[10px] uppercase tracking-[0.25em] text-primary font-semibold block border-b border-[#1c1c18]/10 pb-3">
-                {isEs ? "Certificaciones Oficiales" : "Official Certifications"}
-              </span>
-
-              {[
-                {
-                  name: "NOM 1633 · CRT",
-                  tag: isEs ? "Denominación de Origen" : "Official Origin",
-                  desc: isEs
-                    ? "Destilería autorizada ante el CRT con expedición de certificados de exportación."
-                    : "CRT-authorized distillery issuing official origin & export certificates."
-                },
-                {
-                  name: "USDA Organic",
-                  tag: isEs ? "EE.UU." : "US Market",
-                  desc: isEs
-                    ? "Acceso directo a cadenas orgánicas y retail especializado en Norteamérica."
-                    : "Accredited organic compliance for top-tier US grocery and spirits retail."
-                },
-                {
-                  name: isEs ? "Orgánico Unión Europea" : "EU Organic",
-                  tag: isEs ? "27 Países UE + Suiza" : "27 EU + CH",
-                  desc: isEs
-                    ? "Equivalencia orgánica oficial para importación en toda la Unión Europea."
-                    : "Official European organic equivalence across all 27 EU member states."
-                },
-                {
-                  name: "KMD Kosher",
-                  tag: isEs ? "Pureza Global" : "Global Purity",
-                  desc: isEs
-                    ? "Auditoría sanitaria y pureza certificada para canales Kosher globales."
-                    : "Accredited Kosher supervision opening specialized international channels."
-                }
-              ].map((cert) => (
-                <div key={cert.name} className="pb-3 border-b border-[#1c1c18]/8 last:border-b-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-serif text-lg font-medium text-[#1c1c18]">{cert.name}</h3>
-                    <span className="font-navigation text-[9px] uppercase tracking-[0.18em] text-[#8C4723] font-semibold">
-                      {cert.tag}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+            {/* Certifications Column */}
+            <Reveal delay={60} className="h-full">
+              <div className="bg-white border border-[#1c1c18]/12 p-8 sm:p-9 h-full flex flex-col justify-between space-y-6">
+                <div className="space-y-6">
+                  <div className="border-b border-[#1c1c18]/10 pb-4">
+                    <span className="font-navigation text-[11px] uppercase tracking-[0.26em] text-primary font-semibold block mb-1.5">
+                      {t.certColumnEyebrow}
                     </span>
+                    <h3 className="font-serif text-2xl sm:text-[28px] font-medium text-[#1c1c18]">
+                      {t.certColumnTitle}
+                    </h3>
                   </div>
-                  <p className="text-sm text-[#53443a] leading-snug mt-0.5">{cert.desc}</p>
+
+                  <div className="space-y-5">
+                    {[
+                      {
+                        name: "NOM 1633 · CRT",
+                        tag: isEs ? "Denominación de origen" : "Official Origin",
+                        desc: isEs
+                          ? "Destilería autorizada con inspección permanente del Consejo Regulador del Tequila; certificados de autenticidad y marbetes de exportación."
+                          : "CRT-authorized distillery under continuous inspection, issuing certificates of authenticity and official export clearance."
+                      },
+                      {
+                        name: "USDA Organic",
+                        tag: isEs ? "Mercado de EE.UU." : "US Market",
+                        desc: isEs
+                          ? "Certificación orgánica para el mercado de EE.UU., avalando cultivo sin pesticidas sintéticos y trazabilidad total."
+                          : "Organic certification for the US market, backed by synthetic-pesticide-free cultivation and end-to-end traceability."
+                      },
+                      {
+                        name: isEs ? "Orgánico Unión Europea" : "EU Organic",
+                        tag: isEs ? "27 países UE y Suiza" : "27 EU Nations & Switzerland",
+                        desc: isEs
+                          ? "Equivalencia orgánica para exportar a los 27 países de la UE y a Suiza."
+                          : "Official European organic equivalence for direct export across all 27 EU member states and Switzerland."
+                      },
+                      {
+                        name: "Kosher KMD",
+                        tag: isEs ? "Canales especializados" : "Global Kosher Channels",
+                        desc: isEs
+                          ? "Auditoría de higiene, pureza de ingredientes y procesos sin contaminación cruzada."
+                          : "Audited sanitation, ingredient purity, and cross-contamination-free production for global kosher markets."
+                      }
+                    ].map((cert) => (
+                      <div
+                        key={cert.name}
+                        className="pb-5 border-b border-[#1c1c18]/10 last:border-b-0 last:pb-0"
+                      >
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-1.5">
+                          <h4 className="font-serif text-xl sm:text-2xl font-medium text-[#1c1c18]">
+                            {cert.name}
+                          </h4>
+                          <span className="font-navigation text-xs text-[#8C4723] font-semibold">
+                            {cert.tag}
+                          </span>
+                        </div>
+                        <p className="font-body-md text-[15px] text-[#53443a] leading-relaxed">
+                          {cert.desc}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              ))}
-            </div>
+
+                <div className="pt-5 border-t border-[#1c1c18]/10">
+                  <p className="font-serif italic text-lg text-[#8C4723] leading-snug">
+                    {t.certSellLine}
+                  </p>
+                </div>
+              </div>
+            </Reveal>
+
+            {/* Responsible Production Column */}
+            <Reveal delay={120} className="h-full">
+              <div className="bg-white border border-[#1c1c18]/12 p-8 sm:p-9 h-full flex flex-col justify-between space-y-6">
+                <div className="space-y-6">
+                  <div className="border-b border-[#1c1c18]/10 pb-4">
+                    <span className="font-navigation text-[11px] uppercase tracking-[0.26em] text-primary font-semibold block mb-1.5">
+                      {t.sustColumnEyebrow}
+                    </span>
+                    <h3 className="font-serif text-2xl sm:text-[28px] font-medium text-[#1c1c18] leading-snug">
+                      {t.sustColumnTitle}
+                    </h3>
+                  </div>
+
+                  <div className="space-y-6">
+                    {[
+                      {
+                        img: "/Paneles Solares.webp",
+                        title: isEs ? "Energía solar" : "Solar Power",
+                        desc: isEs
+                          ? "Paneles fotovoltaicos en planta que reducen emisiones de CO₂."
+                          : "On-site photovoltaic solar panels reducing CO₂ emissions across distillery operations."
+                      },
+                      {
+                        img: "/Compostaje.webp",
+                        title: isEs ? "Cero residuos orgánicos" : "Zero Organic Waste",
+                        desc: isEs
+                          ? "Vinazas y bagazo se convierten en composta que regresa a nuestros campos."
+                          : "Vinazas and agave bagasse are turned into nutrient-rich compost returned to our estate fields."
+                      },
+                      {
+                        img: "/Empleado Jimador Casa Loy Tequilera.webp",
+                        title: isEs ? "Comercio justo" : "Fair Labor & Community",
+                        desc: isEs
+                          ? "Contratos formales, capacitación continua y apoyo a las familias jornaleras de Ayotlán."
+                          : "Formal contracts, continuous training, and ongoing support for farming families in Ayotlán."
+                      }
+                    ].map((s) => (
+                      <div key={s.title} className="flex items-start gap-5">
+                        <img
+                          src={s.img}
+                          alt={s.title}
+                          className="w-20 h-20 sm:w-24 sm:h-24 object-cover shrink-0 border border-[#1c1c18]/10"
+                        />
+                        <div className="space-y-1">
+                          <h4 className="font-serif text-xl sm:text-2xl font-medium text-[#1c1c18]">
+                            {s.title}
+                          </h4>
+                          <p className="font-body-md text-[15px] text-[#53443a] leading-relaxed">
+                            {s.desc}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="pt-5 border-t border-[#1c1c18]/10 flex items-center justify-between">
+                  <span className="font-navigation text-xs tracking-[0.14em] text-[#8C4723] font-semibold">
+                    ✦ {isEs ? "Ayotlán, Los Altos de Jalisco" : "Ayotlán, Highlands of Jalisco"}
+                  </span>
+                  <span className="font-serif italic text-base text-[#53443a]">NOM 1633</span>
+                </div>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
 
       {/* =====================================================================
-          §8. DIRECT LEADERSHIP (CLEAN EDITORIAL PROFILES · NO COLD WA LEAK)
+          §8. DIRECT LEADERSHIP TEAM (WITH BOTH DECISION-POINT CTAS)
           ===================================================================== */}
-      <section id="equipo" className="py-14 md:py-20 bg-[#F6F2EA] border-y border-[#1c1c18]/10">
-        <div className="max-w-[1240px] mx-auto px-6 text-left">
+      <section id="equipo" className="py-20 md:py-28 bg-[#F6F2EA] border-y border-[#1c1c18]/10">
+        <div className="max-w-[1240px] mx-auto px-6 sm:px-8 text-left">
           <Reveal>
-            <div className="max-w-2xl mb-10">
-              <span className="font-navigation text-[11px] text-primary uppercase tracking-[0.35em] font-semibold block mb-2">
+            <div className="max-w-3xl mb-12 space-y-3">
+              <span className="font-navigation text-[11px] sm:text-xs text-primary uppercase tracking-[0.3em] font-semibold block">
                 {t.teamEyebrow}
               </span>
-              <h2 className="font-serif text-[clamp(28px,3.2vw,44px)] font-light text-[#1c1c18] leading-[1.12] mb-2">
+              <h2 className="font-serif text-[clamp(32px,3.6vw,48px)] font-normal text-[#1c1c18] leading-[1.12]">
                 {t.teamTitle}
               </h2>
-              <p className="text-sm sm:text-[15px] text-[#53443a]">{t.teamSub}</p>
+              <p className="font-body-lg text-base sm:text-[17px] text-[#53443a] leading-relaxed">
+                {t.teamIntro}
+              </p>
             </div>
           </Reveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
             {[
               {
                 name: "Luis Loy Bermudez",
-                role: isEs ? "Director de Marcas Privadas y Granel" : "Head of Private Labels & Bulk Tequila",
-                region: isEs ? "EE.UU., Canadá & Global" : "US, Canada & Global",
+                role: "Head of Private Labels & Bulk Tequila",
+                region: isEs ? "EE.UU., Canadá y Global" : "US, Canada & Global",
                 photo: "/luis-loy-bermudez.webp",
                 email: "luisloyb@casaloy.com",
                 vcardPath: "/contact/lelb"
               },
               {
                 name: "Fernanda Quintana",
-                role: isEs ? "Ejecutiva Clave — Marcas Privadas y Granel" : "KAE — Private Labels, Bulk & Emerging Markets",
-                region: isEs ? "México, LATAM & Europa" : "Mexico, LATAM & Europe",
+                role: "KAE of Private Labels, Bulk & Emerging Markets",
+                region: isEs ? "México, LATAM y Europa" : "Mexico, LATAM & Europe",
                 photo: "/fernanda-quintana.webp",
                 email: "fquintana@casaloy.com",
                 vcardPath: "/contact/mfqm"
               }
-            ].map((exec) => (
-              <div
-                key={exec.email}
-                className="bg-white border border-[#1c1c18]/10 p-6 flex flex-col sm:flex-row items-center sm:items-start gap-5 rounded-none"
-              >
-                <img
-                  src={exec.photo}
-                  alt={exec.name}
-                  className="w-24 h-24 object-cover object-top border border-[#1c1c18]/10 shrink-0"
-                />
-                <div className="flex-1 text-center sm:text-left space-y-2">
-                  <div>
-                    <span className="font-navigation text-[9px] uppercase tracking-[0.22em] text-[#8C4723] font-semibold block mb-0.5">
-                      {exec.region}
-                    </span>
-                    <h3 className="font-serif text-2xl font-medium text-[#1c1c18]">{exec.name}</h3>
-                    <p className="text-sm text-[#53443a]">{exec.role}</p>
-                  </div>
-                  <div className="text-xs text-[#53443a] font-mono">
-                    <a href={`mailto:${exec.email}`} className="hover:text-[#8C4723] underline underline-offset-2">
-                      {exec.email}
-                    </a>
-                  </div>
-                  <div className="flex flex-wrap justify-center sm:justify-start gap-2.5 pt-1.5">
-                    <button
-                      type="button"
-                      onClick={() => jumpToDiagnostic()}
-                      className="bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-[10px] uppercase tracking-[0.22em] font-medium px-4 py-2.5 transition-all cursor-pointer rounded-none"
-                    >
-                      {t.teamPrimaryCta}
-                    </button>
-                    <Link
-                      to={exec.vcardPath}
-                      className="border border-[#1c1c18]/20 hover:border-[#8C4723] text-[#1c1c18] hover:text-[#8C4723] font-navigation text-[10px] uppercase tracking-[0.22em] font-medium px-4 py-2.5 transition-all rounded-none"
-                    >
-                      {t.teamCardCta}
-                    </Link>
+            ].map((exec, idx) => (
+              <Reveal key={exec.email} delay={idx * 80} className="h-full">
+                <div className="bg-white border border-[#1c1c18]/12 p-7 sm:p-8 flex flex-col sm:flex-row items-center sm:items-start gap-6 rounded-none h-full">
+                  <img
+                    src={exec.photo}
+                    alt={exec.name}
+                    className="w-28 h-28 object-cover object-top border border-[#1c1c18]/10 shrink-0"
+                  />
+                  <div className="flex-1 text-center sm:text-left space-y-2.5">
+                    <div>
+                      <span className="font-navigation text-[11px] uppercase tracking-[0.2em] text-[#8C4723] font-semibold block mb-1">
+                        {exec.region}
+                      </span>
+                      <h3 className="font-serif text-2xl sm:text-[26px] font-medium text-[#1c1c18] leading-snug">
+                        {exec.name}
+                      </h3>
+                      <p className="font-body-md text-[15px] text-[#53443a] mt-0.5">{exec.role}</p>
+                    </div>
+                    <div className="font-body-md text-sm text-[#53443a]">
+                      <a
+                        href={`mailto:${exec.email}`}
+                        className="hover:text-[#8C4723] underline underline-offset-4"
+                      >
+                        {exec.email}
+                      </a>
+                    </div>
+                    <div className="pt-2">
+                      <Link
+                        to={exec.vcardPath}
+                        className="inline-flex items-center gap-1.5 font-navigation text-xs font-semibold text-primary hover:text-[#8C4723] underline underline-offset-4"
+                      >
+                        <span>{t.teamCardCta}</span>
+                        <span>→</span>
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </Reveal>
             ))}
           </div>
+
+          {/* Both Decision-Point CTAs Next to Team Cards */}
+          <Reveal delay={160}>
+            <div className="mt-10 pt-8 border-t border-[#1c1c18]/10 space-y-3">
+              <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => jumpToDiagnostic()}
+                  className="bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold px-7 py-4 transition-all duration-300 cursor-pointer rounded-none"
+                >
+                  {t.ctaPrimary}
+                </button>
+                <button
+                  type="button"
+                  onClick={jumpToTechnicalCall}
+                  className="border border-[#1c1c18]/25 hover:border-[#8C4723] text-[#1c1c18] hover:text-[#8C4723] bg-white font-navigation text-xs sm:text-[13px] tracking-[0.06em] font-semibold px-6 py-4 transition-all duration-300 cursor-pointer rounded-none"
+                >
+                  {t.ctaSecondary}
+                </button>
+              </div>
+              <p className="font-body-md text-sm text-[#53443a]">{t.ctaMicrocopy}</p>
+            </div>
+          </Reveal>
         </div>
       </section>
 
       {/* =====================================================================
-          §9. B2B FAQS (MINIMAL HAIRLINE ACCORDION MATCHING MAQUILASV3 · FULL DOM)
+          §9. DEDICATED 30-MIN TECHNICAL CALL BLOCK (BETWEEN TEAM & FAQS)
           ===================================================================== */}
-      <section id="faqs-b2b" className="py-14 md:py-20 bg-[#fcf9f3]">
-        <div className="max-w-4xl mx-auto px-6 text-left">
+      {showScheduler && (
+        <section id="llamada-tecnica" className="py-20 md:py-28 bg-[#fcf9f3]">
+          <div className="max-w-4xl mx-auto px-6 sm:px-8 text-left">
+            <Reveal>
+              <div className="bg-white border border-[#1c1c18]/12 border-t-[3px] border-t-[#8C4723] p-8 sm:p-12 shadow-sm space-y-6">
+                <div className="space-y-3">
+                  <span className="font-navigation text-[11px] sm:text-xs text-primary uppercase tracking-[0.3em] font-semibold block">
+                    {t.callEyebrow}
+                  </span>
+                  <h2 className="font-serif text-[clamp(30px,3.4vw,44px)] font-normal text-[#1c1c18] leading-[1.12]">
+                    {t.callTitle}
+                  </h2>
+                  <p className="font-body-lg text-base sm:text-[17px] text-[#53443a] leading-relaxed max-w-3xl">
+                    {t.callDesc}
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowCallEmbed((prev) => !prev)}
+                    className="bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold px-8 py-4 transition-all duration-300 cursor-pointer rounded-none"
+                  >
+                    {showCallEmbed ? t.callBtnHide : t.callBtn}
+                  </button>
+                  <a
+                    href="https://cal.com/internationalcasaloy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-body-md text-sm text-[#53443a] hover:text-[#8C4723] underline underline-offset-4"
+                  >
+                    {t.callExternalLink}
+                  </a>
+                </div>
+
+                <p className="font-body-md text-sm text-[#53443a] flex items-center gap-2">
+                  <span className="text-[#8C4723] font-semibold">✓</span>
+                  <span>{t.callMicrocopy}</span>
+                </p>
+
+                {showCallEmbed && (
+                  <div className="pt-6 border-t border-[#1c1c18]/10">
+                    <div id="cal-inline-section-v4" className="w-full h-[520px] sm:h-[560px]" />
+                  </div>
+                )}
+              </div>
+            </Reveal>
+          </div>
+        </section>
+      )}
+
+      {/* =====================================================================
+          §10. B2B FAQS (SPACIOUS HAIRLINE ACCORDION · FULL DOM FOR SEO)
+          ===================================================================== */}
+      <section id="faqs-b2b" className="py-20 md:py-28 bg-[#F6F2EA] border-t border-[#1c1c18]/10">
+        <div className="max-w-4xl mx-auto px-6 sm:px-8 text-left">
           <Reveal>
-            <div className="mb-7">
-              <span className="font-navigation text-[11px] text-primary uppercase tracking-[0.35em] font-semibold block mb-2">
+            <div className="mb-10 space-y-3">
+              <span className="font-navigation text-[11px] sm:text-xs text-primary uppercase tracking-[0.3em] font-semibold block">
                 {t.faqEyebrow}
               </span>
-              <h2 className="font-serif text-[clamp(28px,3.2vw,42px)] font-light text-[#1c1c18] leading-[1.12]">
+              <h2 className="font-serif text-[clamp(32px,3.6vw,46px)] font-normal text-[#1c1c18] leading-[1.12]">
                 {t.faqTitle}
               </h2>
             </div>
           </Reveal>
 
-          <div className="flex flex-wrap gap-2 mb-6 border-b border-[#1c1c18]/10 pb-3" role="tablist">
+          <div className="flex flex-wrap gap-2.5 mb-8 border-b border-[#1c1c18]/12 pb-4" role="tablist">
             {[
               { key: "founders", label: t.tabFounders },
               { key: "existing", label: t.tabExisting },
@@ -1988,10 +2427,10 @@ export default function MaquilasV4({ lang = "es" }) {
                   setActiveFaqTab(tab.key);
                   setOpenFaqKey(`${tab.key}-0`);
                 }}
-                className={`font-navigation text-[10px] uppercase tracking-[0.2em] px-4 py-2 transition-all cursor-pointer rounded-none ${
+                className={`font-navigation text-xs sm:text-[13px] tracking-[0.06em] px-5 py-2.5 transition-all cursor-pointer rounded-none ${
                   activeFaqTab === tab.key
                     ? "bg-[#8C4723] text-white font-semibold"
-                    : "bg-white border border-[#1c1c18]/10 text-[#53443a] hover:border-[#8C4723]"
+                    : "bg-white border border-[#1c1c18]/12 text-[#53443a] hover:border-[#8C4723] hover:text-[#1c1c18]"
                 }`}
               >
                 {tab.label}
@@ -2005,19 +2444,25 @@ export default function MaquilasV4({ lang = "es" }) {
                 const itemKey = `${catKey}-${idx}`;
                 const isOpen = openFaqKey === itemKey;
                 return (
-                  <div key={itemKey} className="border-b border-[#1c1c18]/10 py-3.5">
+                  <div key={itemKey} className="border-b border-[#1c1c18]/12 py-5">
                     <button
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => setOpenFaqKey(isOpen ? "" : itemKey)}
-                      className="w-full flex items-center justify-between text-left font-serif text-lg sm:text-xl font-light text-[#1c1c18] hover:text-primary transition-colors cursor-pointer"
+                      className="w-full flex items-center justify-between text-left font-serif text-xl sm:text-2xl font-normal text-[#1c1c18] hover:text-primary transition-colors cursor-pointer"
                     >
-                      <span className="pr-4 leading-snug">{item.q}</span>
-                      <span className="text-primary text-xl font-light shrink-0">
+                      <span className="pr-6 leading-snug">{item.q}</span>
+                      <span className="text-primary text-2xl font-light shrink-0">
                         {isOpen ? "−" : "+"}
                       </span>
                     </button>
-                    <div className={isOpen ? "text-sm text-[#53443a] leading-relaxed mt-2.5 pr-6" : "hidden"}>
+                    <div
+                      className={
+                        isOpen
+                          ? "font-body-md text-[15px] sm:text-base text-[#53443a] leading-relaxed mt-3.5 pr-6"
+                          : "hidden"
+                      }
+                    >
                       <p>{item.a}</p>
                     </div>
                   </div>
@@ -2029,41 +2474,47 @@ export default function MaquilasV4({ lang = "es" }) {
       </section>
 
       {/* =====================================================================
-          §10. EDITORIAL CLOSING CTA + CLEAN MOBILE STICKY BAR
+          §11. EDITORIAL CLOSING CTA + CLEAN MOBILE STICKY BAR
           ===================================================================== */}
-      <section className="py-16 md:py-20 bg-[#1C1A19] text-white border-t border-[#8C4723]/35">
-        <div className="max-w-3xl mx-auto px-6 text-center space-y-5">
-          <span className="font-navigation text-[10px] sm:text-[11px] uppercase tracking-[0.35em] text-[#FDA377] font-semibold block">
+      <section className="py-20 md:py-28 bg-[#1C1A19] text-white border-t border-[#8C4723]/35">
+        <div className="max-w-4xl mx-auto px-6 sm:px-8 text-center space-y-6">
+          <span className="font-navigation text-[11px] sm:text-xs uppercase tracking-[0.3em] text-[#FDA377] font-semibold block">
             {t.finalCtaEyebrow}
           </span>
-          <h2 className="font-serif text-[clamp(28px,3.6vw,44px)] font-light leading-tight">
+          <h2 className="font-serif text-[clamp(32px,4vw,52px)] font-normal leading-tight text-white">
             {t.finalCtaTitle}
           </h2>
-          <p className="text-sm sm:text-[15px] text-white/80 max-w-xl mx-auto">{t.finalCtaDesc}</p>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2">
+          <p className="font-body-lg text-base sm:text-lg text-white/85 max-w-2xl mx-auto leading-relaxed">
+            {t.finalCtaDesc}
+          </p>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-4 pt-3">
             <button
               type="button"
               onClick={() => jumpToDiagnostic()}
-              className="w-full sm:w-auto bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-[11px] uppercase tracking-[0.26em] font-medium px-8 py-3.5 transition-all cursor-pointer rounded-none"
+              className="bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-xs sm:text-[13px] tracking-[0.08em] font-semibold px-8 py-4 transition-all cursor-pointer rounded-none"
             >
-              {t.finalCtaBtn1}
+              {t.ctaPrimary}
             </button>
-            <Link
-              to={isEs ? "/granel" : "/bulk"}
-              className="w-full sm:w-auto border border-white/40 hover:border-[#FDA377] hover:text-[#FDA377] text-white font-navigation text-[11px] uppercase tracking-[0.26em] font-medium px-8 py-3.5 transition-all rounded-none"
+            <button
+              type="button"
+              onClick={jumpToTechnicalCall}
+              className="border border-white/55 hover:bg-white hover:text-[#1c1c18] text-white font-navigation text-xs sm:text-[13px] tracking-[0.06em] font-medium px-7 py-4 transition-all cursor-pointer rounded-none"
             >
-              {t.finalCtaBtn2}
-            </Link>
+              {t.ctaSecondary}
+            </button>
           </div>
+
+          <p className="font-body-md text-sm text-white/75 pt-1">{t.ctaMicrocopy}</p>
         </div>
       </section>
 
       {/* Mobile Sticky Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-[#1C1A19]/95 backdrop-blur-md border-t border-white/15 px-4 py-2.5 shadow-2xl">
+      <div className="fixed bottom-0 left-0 right-0 z-40 md:hidden bg-[#1C1A19]/95 backdrop-blur-md border-t border-white/15 px-4 py-3 shadow-2xl">
         <button
           type="button"
           onClick={() => jumpToDiagnostic()}
-          className="w-full bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-[11px] uppercase tracking-[0.22em] font-semibold py-3 text-center cursor-pointer rounded-none"
+          className="w-full bg-[#8C4723] hover:bg-[#a6562b] text-white font-navigation text-xs tracking-[0.08em] font-semibold py-3.5 text-center cursor-pointer rounded-none"
         >
           {t.stickyBtn}
         </button>

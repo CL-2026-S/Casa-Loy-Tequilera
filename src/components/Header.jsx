@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 
-export default function Header({ lang, setLang, t, page, setPage }) {
+export default function Header({ lang, setLang, t, page }) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [lastPage, setLastPage] = useState(page);
@@ -112,27 +112,18 @@ export default function Header({ lang, setLang, t, page, setPage }) {
             />
           </Link>
 
-          {/* Mobile Actions (Contextual B2B CTA on V4 or Where to Buy) */}
-          <div className="flex items-center gap-4">
-            {page === "maquilas-v4" ? (
-              <a
-                href="#express-quote"
-                className="h-9 px-4 font-label-caps text-[10px] uppercase tracking-[0.15em] transition-all duration-300 shadow-sm font-semibold whitespace-nowrap text-center flex items-center justify-center rounded-none active:scale-[0.98] bg-[#8C4723] text-white hover:bg-[#a6562b]"
-              >
-                {lang === "en" ? "Get Quote" : "Cotizar"}
-              </a>
-            ) : (
-              <Link
-                to={getPath("where-to-buy")}
-                className={`h-9 px-4 font-label-caps text-[10px] uppercase tracking-[0.15em] transition-all duration-300 shadow-sm font-semibold whitespace-nowrap text-center flex items-center justify-center rounded-none active:scale-[0.98] ${
-                  isDarkHeroPage && !scrolled
-                    ? "bg-white text-[#1c1c18] hover:bg-primary hover:text-white"
-                    : "bg-primary text-white hover:bg-[#914b27]"
-                }`}
-              >
-                {t.nav.whereToBuy}
-              </Link>
-            )}
+          {/* Mobile Actions (Primary Maquila solid button matching Dónde Comprar style) */}
+          <div className="flex items-center gap-3 sm:gap-4">
+            <Link
+              to={getPath("maquilas")}
+              className={`h-9 px-3 sm:px-4 font-label-caps text-[9.5px] sm:text-[10px] uppercase tracking-[0.13em] sm:tracking-[0.15em] transition-all duration-300 shadow-sm font-semibold whitespace-nowrap text-center flex items-center justify-center rounded-none active:scale-[0.98] ${
+                isDarkHeroPage && !scrolled
+                  ? "bg-white text-[#1c1c18] hover:bg-primary hover:text-white"
+                  : "bg-primary text-white hover:bg-[#914b27]"
+              }`}
+            >
+              {t.nav.bottling}
+            </Link>
 
             <button
               onClick={() => setMobileMenuOpen(true)}
@@ -148,7 +139,7 @@ export default function Header({ lang, setLang, t, page, setPage }) {
         </div>
 
         {/* Desktop 8-Column Balanced Grid Layout */}
-        <div className="max-w-[1440px] mx-auto px-6 lg:px-10 h-full hidden xl:grid grid-cols-[1.3fr_1.05fr_1.6fr_1.1fr_1.15fr_1.75fr_0.75fr_1.35fr] gap-x-5 items-center justify-items-center">
+        <div className="max-w-[1440px] mx-auto px-6 lg:px-10 h-full hidden xl:grid grid-cols-[1.25fr_1fr_1.7fr_1.05fr_1.05fr_1.65fr_0.7fr_1.35fr] gap-x-4 2xl:gap-x-5 items-center justify-items-center">
           
           {/* Column 1: Logotipo Casa Loy */}
           <Link
@@ -171,17 +162,13 @@ export default function Header({ lang, setLang, t, page, setPage }) {
             <span className={getUnderlineClass("about")} />
           </Link>
 
-          {/* Column 3: Maquila de Tequila / Private Label (Luxury Folder Tab — Soft Bottom Hairline Only) */}
+          {/* Column 3: Maquila de Tequila / Private Label (Solid Button matching Dónde Comprar) */}
           <Link
             to={getPath("maquilas")}
-            className={`px-4 py-1.5 font-navigation text-[clamp(9.5px,0.65vw,11.5px)] uppercase tracking-[0.11em] font-semibold transition-all duration-300 whitespace-nowrap flex items-center justify-center rounded-t-md select-none cursor-pointer ${
-              page === "maquilas" || page === "test2mbb" || page === "maquilas-v3" || page === "maquilas-v4"
-                ? isDarkHeroPage && !scrolled
-                  ? "bg-[#8C4723]/38 backdrop-blur-sm border-b-[1.5px] border-[#FDA377] text-white"
-                  : "bg-[#E8D7C0] border-b-[1.5px] border-[#8C4723] text-[#5B2A24]"
-                : isDarkHeroPage && !scrolled
-                  ? "bg-white/[0.09] backdrop-blur-sm border-b border-[#C7A26A]/80 text-white hover:bg-[#8C4723]/40 hover:border-[#FDA377]"
-                  : "bg-[#EFE4D4]/80 border-b border-[#8C4723]/65 text-[#5B2A24] hover:bg-[#E7D4B8] hover:border-[#8C4723]"
+            className={`h-10 px-4 2xl:px-5 font-label-caps text-[clamp(9px,0.7vw,11px)] uppercase tracking-[0.16em] 2xl:tracking-[0.18em] transition-all duration-300 shadow-sm font-semibold whitespace-nowrap text-center flex items-center justify-center rounded-none active:scale-[0.98] ${
+              isDarkHeroPage && !scrolled
+                ? "bg-white text-[#1c1c18] hover:bg-primary hover:text-white"
+                : "bg-primary text-white hover:bg-[#914b27]"
             }`}
           >
             {t.nav.bottling}
@@ -245,26 +232,17 @@ export default function Header({ lang, setLang, t, page, setPage }) {
             </span>
           </div>
 
-          {/* Column 8: Contextual B2B Quote CTA on V4 or Where to Buy */}
-          {page === "maquilas-v4" ? (
-            <a
-              href="#express-quote"
-              className="h-10 px-5 font-label-caps text-[clamp(9px,0.7vw,11px)] uppercase tracking-[0.18em] transition-all duration-300 shadow-sm font-semibold whitespace-nowrap text-center flex items-center justify-center rounded-none active:scale-[0.98] bg-[#8C4723] text-white hover:bg-[#a6562b]"
-            >
-              {lang === "en" ? "Get Quote" : "Cotizar Maquila"}
-            </a>
-          ) : (
-            <Link
-              to={getPath("where-to-buy")}
-              className={`h-10 px-5 font-label-caps text-[clamp(9px,0.7vw,11px)] uppercase tracking-[0.18em] transition-all duration-300 shadow-sm font-semibold whitespace-nowrap text-center flex items-center justify-center rounded-none active:scale-[0.98] ${
-                isDarkHeroPage && !scrolled
-                  ? "bg-white text-[#1c1c18] hover:bg-primary hover:text-white"
-                  : "bg-primary text-white hover:bg-[#914b27]"
-              }`}
-            >
-              {t.nav.whereToBuy}
-            </Link>
-          )}
+          {/* Column 8: Dónde Comprar (Solid Button) */}
+          <Link
+            to={getPath("where-to-buy")}
+            className={`h-10 px-4 2xl:px-5 font-label-caps text-[clamp(9px,0.7vw,11px)] uppercase tracking-[0.16em] 2xl:tracking-[0.18em] transition-all duration-300 shadow-sm font-semibold whitespace-nowrap text-center flex items-center justify-center rounded-none active:scale-[0.98] ${
+              isDarkHeroPage && !scrolled
+                ? "bg-white text-[#1c1c18] hover:bg-primary hover:text-white"
+                : "bg-primary text-white hover:bg-[#914b27]"
+            }`}
+          >
+            {t.nav.whereToBuy}
+          </Link>
         </div>
       </header>
 
@@ -317,17 +295,9 @@ export default function Header({ lang, setLang, t, page, setPage }) {
               <Link
                 to={getPath("maquilas")}
                 onClick={() => setMobileMenuOpen(false)}
-                className={`font-navigation text-navigation text-left pl-3.5 pr-2 py-2 border-l-2 transition-all duration-300 flex items-center justify-between ${
-                  page === "maquilas" || page === "maquilas-v3" || page === "maquilas-v4" || page === "test2mbb"
-                    ? "border-[#8C4723] bg-gradient-to-r from-[#8C4723]/16 to-transparent text-[#5B2A24] font-semibold"
-                    : "border-[#8C4723]/75 bg-gradient-to-r from-[#8C4723]/10 to-transparent text-[#5B2A24] font-semibold hover:from-[#8C4723]/18"
-                }`}
+                className="w-full bg-primary text-white py-3.5 px-4 font-label-caps text-[10px] uppercase tracking-[0.22em] font-semibold transition-all duration-300 hover:bg-[#914b27] block text-center rounded-none shadow-sm"
               >
-                <span className="inline-flex items-center gap-2">
-                  <span className="text-[10px] text-[#8C4723]">✦</span>
-                  <span>{t.nav.bottling}</span>
-                </span>
-                <span className="text-xs text-[#8C4723]">→</span>
+                {t.nav.bottling}
               </Link>
               <Link
                 to={getPath("brands")}
